@@ -25,7 +25,7 @@
   if(!$('remember').checked){try{localStorage.removeItem(KEY);}catch{}$('saveStatus').textContent='Not saved between visits. Keep this page open to keep your list.';return;}
   try{localStorage.setItem(KEY,JSON.stringify({people,balanced:$('balance').checked,mode:mode(),amount:$('amount').value}));$('saveStatus').textContent='Class list saved on this device.';}catch{$('saveStatus').textContent='This browser could not save the list. Keep this page open.';}
  }
- function clearResults(){groups=null;$('groups').replaceChildren();$('empty').hidden=false;$('resultActions').hidden=true;$('balanceNote').hidden=true;$('resultSummary').textContent='Ready when your class list is.';}
+ function clearResults(){groups=null;$('groups').replaceChildren();$('empty').hidden=false;$('resultActions').hidden=true;$('balanceNote').hidden=true;$('uniqueReshuffle').hidden=true;$('reshuffleStatus').textContent='';$('resultSummary').textContent='Ready when your class list is.';}
  function updateCount(){const n=people.length;$('studentCount').textContent=n+' '+(n===1?'student':'students');$('rosterWrap').hidden=!n;$('gradeHelp').hidden=!$('balance').checked;document.body.classList.toggle('balanced',$('balance').checked);}
  function roster(){
   $('roster').replaceChildren();
@@ -67,10 +67,15 @@
  for(const choice of document.querySelectorAll('input[name="mode"]'))choice.onchange=()=>{updateMode();clearResults();save();};
  function updateMode(){const size=mode()==='size';$('amountLabel').textContent=size?'Maximum people in a group?':'How many groups?';$('sizeHint').textContent=size?'Groups stay within this size and differ by no more than one student.':'Group sizes stay as even as possible.';}
  $('amount').oninput=()=>{clearResults();save();};
- function makeGroups(){
+ function makeGroups(unique=false){
   $('formStatus').textContent='';
   try{
-   groups=G.generate(people,{mode:mode(),amount:Number($('amount').value),balanced:$('balance').checked});
+   let result=null;
+   if(unique){if(!groups)return;result=G.reshuffle(groups);groups=result.groups;$('balance').checked=false;updateCount();save();}
+   else groups=G.generate(people,{mode:mode(),amount:Number($('amount').value),balanced:$('balance').checked});
+   $('uniqueReshuffle').hidden=false;
+   $('reshuffleStatus').textContent=result?(result.repeatedPairs===0?'Fresh groups: no two students were together in the previous grouping. Grade balancing is off.':groups.length===1?'There is only one group, so everyone stays together. Grade balancing is off.':'Former groupmates are spread out as much as possible. Some repeat pairings are unavoidable with these group sizes. Grade balancing is off.'):'';
+
    $('groups').replaceChildren();
    groups.forEach((group,index)=>{
     const card=document.createElement('article');card.className='group-card';
@@ -84,7 +89,7 @@
    if(results&&typeof results.scrollIntoView==='function')results.scrollIntoView({behavior:window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
   }catch(error){groups=null;$('formStatus').textContent=error.message;$('resultActions').hidden=true;if($('balance').checked){const missing=people.find(p=>!G.values[p.grade]);if(missing)document.querySelector('[data-id="'+missing.id+'"] select')?.focus();}}
  }
- $('generate').onclick=makeGroups;$('shuffleAgain').onclick=makeGroups;
+ $('generate').onclick=()=>makeGroups();$('shuffleAgain').onclick=()=>makeGroups();$('reshuffleUnique').onclick=()=>makeGroups(true);
  $('print').onclick=()=>{if(groups)window.print();};
  $('copy').onclick=async()=>{if(!groups)return;const text=G.text(groups);try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy',1800);}catch{$('copyText').value=text;$('copyDialog').showModal();$('copyText').select();}};
  $('closeCopy').onclick=()=>$('copyDialog').close();

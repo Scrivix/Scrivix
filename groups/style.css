@@ -41,3 +41,9 @@
 }
 
 .results{scroll-margin-top:20px}
+
+.unique-reshuffle{margin-top:24px;padding:20px;border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.unique-reshuffle[hidden]{display:none}.unique-reshuffle>div{flex:1;min-width:200px}.unique-reshuffle h3{margin:0 0 6px;font-size:18px}.unique-reshuffle .help{margin:0;line-height:1.5}
+#reshuffleStatus{flex-basis:100%}#reshuffleStatus:empty{display:none}
+body.presenting .unique-reshuffle{display:none}
+@media print{.unique-reshuffle{display:none!important}}

@@ -46,5 +46,34 @@
   return shuffle(best,rng);
  }
  function text(groups){return groups.map((g,i)=>'Group '+(i+1)+'\n'+g.map(p=>p.name).join('\n')).join('\n\n');}
- const api={values,parseNames,sizes,generate,text};root.ScrivixGroups=api;if(typeof module!=='undefined')module.exports=api;
+
+ // Min-cost flow: every extra former groupmate costs one more repeat pairing.
+ // This finds the fewest repeat pairs possible while preserving the group sizes.
+ function reshuffle(previous,{rng=random}={}){
+  if(!Array.isArray(previous)||!previous.length||previous.some(g=>!Array.isArray(g)||!g.length))throw Error('Make groups before reshuffling.');
+  const total=previous.reduce((n,g)=>n+g.length,0);if(total>200)throw Error('Use up to 200 students in one class list.');
+  const origins=shuffle(previous.map(g=>shuffle(g,rng)),rng),caps=shuffle(previous.map(g=>g.length),rng),k=caps.length;
+  const source=2*k,sink=source+1,nodes=sink+1,graph=Array.from({length:nodes},()=>[]);
+  function edge(a,b,cap,cost){const f={to:b,rev:graph[b].length,cap,cost},r={to:a,rev:graph[a].length,cap:0,cost:-cost};graph[a].push(f);graph[b].push(r);return f;}
+  const assignments=origins.map(()=>caps.map(()=>[]));
+  for(let a=0;a<k;a++){edge(source,a,origins[a].length,0);for(const b of shuffle(caps.map((_,i)=>i),rng))for(let c=0;c<Math.min(origins[a].length,caps[b]);c++)assignments[a][b].push(edge(a,k+b,1,c));}
+  for(let b=0;b<k;b++)edge(k+b,sink,caps[b],0);
+  const potentials=Array(nodes).fill(0);let repeatedPairs=0;
+  for(let flow=0;flow<total;flow++){
+   const dist=Array(nodes).fill(Infinity),used=Array(nodes).fill(false),parent=Array(nodes);dist[source]=0;
+   for(let step=0;step<nodes;step++){
+    let v=-1;for(let i=0;i<nodes;i++)if(!used[i]&&(v===-1||dist[i]<dist[v]))v=i;
+    if(v===-1||!Number.isFinite(dist[v]))break;used[v]=true;
+    for(let j=0;j<graph[v].length;j++){const e=graph[v][j];if(!e.cap)continue;const next=dist[v]+e.cost+potentials[v]-potentials[e.to];if(next<dist[e.to]){dist[e.to]=next;parent[e.to]=[v,j];}}
+   }
+   if(!Number.isFinite(dist[sink]))throw Error('Could not reshuffle this class.');
+   for(let v=0;v<nodes;v++)if(Number.isFinite(dist[v]))potentials[v]+=dist[v];
+   for(let v=sink;v!==source;){const [a,j]=parent[v],e=graph[a][j];repeatedPairs+=e.cost;e.cap--;graph[v][e.rev].cap++;v=a;}
+  }
+  const groups=caps.map(()=>[]);
+  origins.forEach((students,a)=>{const queue=students.slice();for(let b=0;b<k;b++)for(const e of assignments[a][b])if(!e.cap)groups[b].push({...queue.pop()});});
+  return {groups:shuffle(groups.map(g=>shuffle(g,rng)),rng),repeatedPairs};
+ }
+
+ const api={values,parseNames,sizes,generate,reshuffle,text};root.ScrivixGroups=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
