@@ -1,6 +1,6 @@
 (function(){
  const G=ScrivixGroups,$=id=>document.getElementById(id),KEY='scrivix-groups-class-v1';
- let people=[],groups=null,classes=[],active='';
+ let people=[],groups=null,classes=[],active='',reshuffleNumber=0;
  const LIBRARY='scrivix-groups-classes-v1';
  const id=()=>typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
  function mode(){return document.querySelector('input[name="mode"]:checked').value;}
@@ -25,7 +25,7 @@
   if(!$('remember').checked){try{localStorage.removeItem(KEY);}catch{}$('saveStatus').textContent='Not saved between visits. Keep this page open to keep your list.';return;}
   try{localStorage.setItem(KEY,JSON.stringify({people,balanced:$('balance').checked,mode:mode(),amount:$('amount').value}));$('saveStatus').textContent='Class list saved on this device.';}catch{$('saveStatus').textContent='This browser could not save the list. Keep this page open.';}
  }
- function clearResults(){groups=null;$('groups').replaceChildren();$('empty').hidden=false;$('resultActions').hidden=true;$('balanceNote').hidden=true;$('uniqueReshuffle').hidden=true;$('reshuffleStatus').textContent='';$('resultSummary').textContent='Ready when your class list is.';}
+ function clearResults(){groups=null;reshuffleNumber=0;$('groupHistory').replaceChildren();$('currentGroupingTitle').textContent='Original groups';$('currentGroupingTitle').hidden=true;$('groups').replaceChildren();$('empty').hidden=false;$('resultActions').hidden=true;$('balanceNote').hidden=true;$('uniqueReshuffle').hidden=true;$('reshuffleStatus').textContent='';$('resultSummary').textContent='Ready when your class list is.';}
  function updateCount(){const n=people.length;$('studentCount').textContent=n+' '+(n===1?'student':'students');$('rosterWrap').hidden=!n;$('gradeHelp').hidden=!$('balance').checked;document.body.classList.toggle('balanced',$('balance').checked);}
  function roster(){
   $('roster').replaceChildren();
@@ -67,29 +67,38 @@
  for(const choice of document.querySelectorAll('input[name="mode"]'))choice.onchange=()=>{updateMode();clearResults();save();};
  function updateMode(){const size=mode()==='size';$('amountLabel').textContent=size?'Maximum people in a group?':'How many groups?';$('sizeHint').textContent=size?'Groups stay within this size and differ by no more than one student.':'Group sizes stay as even as possible.';}
  $('amount').oninput=()=>{clearResults();save();};
- function makeGroups(unique=false){
+ function archiveGroups(previous){
+  const section=document.createElement('section');section.className='past-grouping';
+  const heading=document.createElement('h3');heading.className='grouping-title';heading.textContent=reshuffleNumber===0?'Original groups':'Reshuffle '+reshuffleNumber;
+  const grid=document.createElement('div');grid.className='group-grid';renderGroupCards(grid,previous);section.append(heading,grid);$('groupHistory').append(section);
+ }
+ function renderGroupCards(target,data){data.forEach((group,index)=>{
+  const card=document.createElement('article');card.className='group-card';
+  const heading=document.createElement('h3');heading.textContent='Group '+(index+1);const count=document.createElement('span');count.textContent=group.length+' '+(group.length===1?'person':'people');heading.append(count);
+  const list=document.createElement('ul');group.forEach(p=>{const li=document.createElement('li');li.textContent=p.name;list.append(li);});card.append(heading,list);target.append(card);
+ });}
+ function makeGroups(unique=false,keepPrevious=false){
   $('formStatus').textContent='';
   try{
-   let result=null;
+   let result=null;const previous=groups;
    if(unique){if(!groups)return;result=G.reshuffle(groups);groups=result.groups;$('balance').checked=false;updateCount();save();}
    else groups=G.generate(people,{mode:mode(),amount:Number($('amount').value),balanced:$('balance').checked});
    $('uniqueReshuffle').hidden=false;
    $('reshuffleStatus').textContent=result?(result.repeatedPairs===0?'Fresh groups: no two students were together in the previous grouping. Grade balancing is off.':groups.length===1?'There is only one group, so everyone stays together. Grade balancing is off.':'Former groupmates are spread out as much as possible. Some repeat pairings are unavoidable with these group sizes. Grade balancing is off.'):'';
 
-   $('groups').replaceChildren();
-   groups.forEach((group,index)=>{
-    const card=document.createElement('article');card.className='group-card';
-    const heading=document.createElement('h3');heading.textContent='Group '+(index+1);const count=document.createElement('span');count.textContent=group.length+' '+(group.length===1?'person':'people');heading.append(count);
-    const list=document.createElement('ul');group.forEach(p=>{const li=document.createElement('li');li.textContent=p.name;list.append(li);});card.append(heading,list);$('groups').append(card);
-   });
+   if(previous&&(unique||keepPrevious)){archiveGroups(previous);reshuffleNumber++;}
+   else{$('groupHistory').replaceChildren();reshuffleNumber=0;}
+   $('currentGroupingTitle').textContent=reshuffleNumber?'Reshuffle '+reshuffleNumber+' · current groups':'Original groups';
+   $('currentGroupingTitle').hidden=false;
+   $('groups').replaceChildren();renderGroupCards($('groups'),groups);
    const sizes=groups.map(g=>g.length),low=Math.min(...sizes),high=Math.max(...sizes);
    $('resultSummary').textContent=people.length+' '+(people.length===1?'student':'students')+' · '+groups.length+' '+(groups.length===1?'group':'groups')+' · '+(low===high?low:low+'–'+high)+' per group';
    $('empty').hidden=true;$('resultActions').hidden=false;$('balanceNote').hidden=!$('balance').checked;
-   const results=document.querySelector('.results');
+   const results=document.querySelector(reshuffleNumber?'.current-grouping':'.results');
    if(results&&typeof results.scrollIntoView==='function')results.scrollIntoView({behavior:window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
   }catch(error){groups=null;$('formStatus').textContent=error.message;$('resultActions').hidden=true;if($('balance').checked){const missing=people.find(p=>!G.values[p.grade]);if(missing)document.querySelector('[data-id="'+missing.id+'"] select')?.focus();}}
  }
- $('generate').onclick=()=>makeGroups();$('shuffleAgain').onclick=()=>makeGroups();$('reshuffleUnique').onclick=()=>makeGroups(true);
+ $('generate').onclick=()=>makeGroups();$('shuffleAgain').onclick=()=>makeGroups(false,true);$('reshuffleUnique').onclick=()=>makeGroups(true);
  $('print').onclick=()=>{if(groups)window.print();};
  $('copy').onclick=async()=>{if(!groups)return;const text=G.text(groups);try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy',1800);}catch{$('copyText').value=text;$('copyDialog').showModal();$('copyText').select();}};
  $('closeCopy').onclick=()=>$('copyDialog').close();

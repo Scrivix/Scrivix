@@ -47,3 +47,9 @@
 #reshuffleStatus{flex-basis:100%}#reshuffleStatus:empty{display:none}
 body.presenting .unique-reshuffle{display:none}
 @media print{.unique-reshuffle{display:none!important}}
+
+.grouping-title{font-size:20px;margin:0 0 14px;color:var(--ink)}
+.past-grouping{margin-bottom:28px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+.current-grouping{scroll-margin-top:20px}
+body.presenting #groupHistory{display:none}
+@media print{#groupHistory{display:none!important}}
