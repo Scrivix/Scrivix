@@ -320,9 +320,9 @@ let teacher=false,game,peer,link,currentState,room,answer='',phase='',connected=
 function error(msg){$('err').textContent=msg}
 function joinPage(){
  $('mode').textContent='FAMILY PLAY'
- $('view').innerHTML='<section><h1 class="brand">Clue<b>One</b></h1><form id="joinRoom"><input id="pin" required placeholder="Room code" maxlength="8" autocapitalize="characters" autocomplete="off"><br><input id="nick" required placeholder="Nickname" maxlength="18" autocomplete="off"><br><button>Join Game</button></form><button class="packTrigger" onclick="openHost()">Host · Owner sign-in</button></section>'
+ $('view').innerHTML='<section><h1 class="brand">Clue<b>One</b></h1><form id="joinRoom"><input id="pin" required placeholder="4-digit room code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"><br><input id="nick" required placeholder="Nickname" maxlength="18" autocomplete="off"><br><button>Join Game</button></form><button class="packTrigger" onclick="openHost()">Host · Owner sign-in</button></section>'
  $('joinRoom').onsubmit=e=>{e.preventDefault();connect($('pin').value.trim().toUpperCase(),$('nick').value.trim())}
- $('pin').value=new URLSearchParams(location.search).get('room')?.slice(0,8)||''
+ $('pin').value=new URLSearchParams(location.search).get('room')?.match(/^[0-9]{4}$/)?.[0]||''
 }
 function getPeer(id){return new MathoHttpsPeer(id,{endpoint:'https://matho-live.scrivix.us'})}
 function unlock(){
@@ -330,7 +330,11 @@ function unlock(){
  if(audio)audio.resume().catch(()=>{})
  navigator.wakeLock?.request('screen').catch(()=>{})
 }
-async function openHost(){
+function roomID(pin){
+ if(!/^[0-9]{4}$/.test(pin))throw Error('Enter four digits.')
+ return 'matho-clueone-v1-C'+Array.from(pin,d=>'ABCDEFGHIJ'[Number(d)]).join('')
+}
+async function openHost(attempt=0){
  unlock();error('Opening your room…')
  try{
  await MathoTeacherAuth.ready()
@@ -339,9 +343,9 @@ async function openHost(){
   error('');$('view').innerHTML='<section><h2>Host sign-in</h2><p>Sign in to MATHO, then return to this tab.</p><a target="_blank" rel="noopener" href="/matho/signin/">Open sign-in ↗</a><p><button onclick="location.reload()">I signed in · Reload</button></p></section>';return
  }
  if(MathoTeacherAuth.account().role!=='owner')throw Error('Hosting is reserved for the MATHO owner.')
- room=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
- peer?.destroy();teacher=true;game=newGame(room);peer=getPeer('matho-clueone-v1-'+room)
- peer.on('error',e=>{error(e.message);peer.destroy();teacher=false})
+ room=String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,'0')
+ peer?.destroy();teacher=true;game=newGame(room);peer=getPeer(roomID(room))
+ peer.on('error',e=>{peer.destroy();teacher=false;if(attempt<3&&/already owned|belongs to another|already in use/i.test(e.message))return openHost(attempt+1);error(e.message)})
  peer.on('disconnected',()=>error('Connection interrupted. Keep this tab open while it reconnects.'))
  peer.on('open',()=>{connected=true;error('');publish();$('exitRoom').hidden=false})
  peer.on('connection',c=>{
@@ -375,11 +379,11 @@ function publish(){
  }
 }
 function connect(code,name){
- if(!/^[A-Z2-9]{8}$/.test(code)||!name)return error('Enter an eight-character room code and nickname.')
+ if(!/^[0-9]{4}$/.test(code)||!name)return error('Enter a four-digit room code and nickname.')
  room=code;teacher=false;peer?.destroy();peer=getPeer();error('Joining '+code+'…')
  const key='clueone-seat-'+room
  savedKey=sessionStorage.getItem(key)||crypto.randomUUID();sessionStorage.setItem(key,savedKey)
- link=peer.connect('matho-clueone-v1-'+room)
+ link=peer.connect(roomID(room))
  const c=link
  c.on('open',()=>c.send({type:'clueone',a:'join',key:savedKey,x:name}))
  c.on('error',e=>{if(!connected){peer.destroy();sessionStorage.removeItem('clueone-active')}error(e.message)})
@@ -426,7 +430,7 @@ function leaveRoom(){
 function boot(){
  joinPage()
  let saved=JSON.parse(sessionStorage.getItem('clueone-active')||'null')
- if(saved&&!location.search){$('pin').value=saved.code;$('nick').value=saved.name;connect(saved.code,saved.name)}
+ if(saved&&/^[0-9]{4}$/.test(saved.code)&&!location.search){$('pin').value=saved.code;$('nick').value=saved.name;connect(saved.code,saved.name)}
  document.addEventListener('visibilitychange',()=>{if(teacher&&!document.hidden)unlock()})
  setInterval(()=>{
   if(!connected)return
