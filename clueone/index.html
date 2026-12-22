@@ -383,7 +383,7 @@ function paintScreen(d,teacher,l,s){
   if(l){
    h+=(teacher?lobbyInvite(d.code)+'<small>'+d.players.length+' joined · 4 or more players · Tap the logo for settings</small>':'<h2>Welcome, '+esc(d.me)+'</h2>Waiting for the host…')+'<div class="names">'+d.players.map(x=>teacher?'<button title="Remove player" onclick="if(confirm(&quot;Remove &quot;+this.textContent+&quot; from this game?&quot;))send(&quot;kick&quot;,this.textContent)">'+esc(x)+'</button>':'<span>'+esc(x)+'</span>').join('')+'</div>'
   }else if(p==='Rules'){
-   h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word silently. Avoid the answer.</p><p>Matching clues disappear. Only unique clues count.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers vote for 15 seconds. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then vote privately on two terms in 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · 15 seconds per clue batch. Solve as many as you can!</p><em id="countdown"></em></section>'
+   h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word silently. Using the answer or a fragment of 3 or more letters cancels your clue.</p><p>Matching clues disappear. Only unique clues count.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers vote for 15 seconds. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then vote privately on two terms in 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · 15 seconds per clue batch. Solve as many as you can!</p><em id="countdown"></em></section>'
   }else if(p==='Teams'){
    h+='<h2 class="teamTitle">Find your team</h2><div class="teams">'+d.rosters.filter(t=>t!==mine).map(t=>teamPanel(d,t)).join('')+'</div>'
   }else if(p==='Elect'){
@@ -397,7 +397,8 @@ function paintScreen(d,teacher,l,s){
    const color=teamColors[d.rosters.indexOf(active)]||'#ffdf52'
    let duty=d.steal?(d.locked?'Steal submitted ✓':'Steal · One guess per term'):!d.role?'Watch this turn':d.role==='Guess'?(p==='Guess'?'Your turn to guess':'You’re guessing · wait for clues'):p==='Topic'?'Vote for a pack':p==='Clues'?'Give one word':'Wait for the guess'
    if(p==='Term')duty=d.opts.length?'Vote for one term':'Waiting for the clue givers'
-   if(d.done)duty=d.pick?'Voted · '+esc(d.pick):'Locked in ✓'
+   if(d.canceled)duty='Clue canceled · Too close to the answer'
+   else if(d.done)duty=d.pick?'Voted · '+esc(d.pick):'Locked in ✓'
    const title=p==='Term'?(d.opts.length?'Choose a term':'Choosing a term…'):p==='Correct'?d.result:(p==='Topic'?'Choose a pack':p==='Guess'?'Guess the answer':'Writing clues')
    h+='<section class="playCard"><div class="roundInfo"><small>'+(d.light?'⚡ LIGHTNING':'NOW PLAYING')+'</small><h2 style="color:'+color+'">'+esc(d.team)+'</h2><div class="guessSeat">Guesser · '+esc(d.guesser)+(d.me===d.guesser?' (you)':'')+'</div>'
    if(teacher&&active)h+='<div class="writers">Clue givers · '+active.members.filter(n=>n!==d.guesser).map(esc).join(' · ')+'</div>'
@@ -538,6 +539,12 @@ function distance(a,b){
  }
  return last[b.length]
 }
+function answerFragment(raw,target){
+ const part=clean(raw)
+ if(!part)return false
+ const words=target.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+ return [...words,target].some(word=>accepted(raw,word)||(part.length>=3&&clean(word).includes(part)))
+}
 function matches(raw,giving){
  if(unsafe(raw))return []
  let x=clean(raw),limit=x.length>=8?3:x.length>=5?2:1
@@ -549,7 +556,7 @@ function matches(raw,giving){
  if(dictionary.has(x))return []
  let result=[]
  for(let [k,w] of dictionary){
-  if(Math.abs(k.length-x.length)>limit||giving&&(!/^[a-z]+$/i.test(w)||answer.toLowerCase().split(' ').concat(clean(answer)).includes(k)))continue
+  if(Math.abs(k.length-x.length)>limit||giving&&(!/^[a-z]+$/i.test(w)||answerFragment(w,answer)))continue
   let d=distance(x,k)
   if(d<=limit)result.push({w,d})
  }
@@ -613,6 +620,7 @@ function requireGame(ok,msg='That turn has ended.'){if(!ok)throw Error(msg)}
 function newGame(code){
  let P=[],teams=[],queue=[],phase='Lobby',turn=0,deadline=0,light=false,current=null,g='',votes=new Map(),cards=[],history=[],options=[],topic='',secret='',clock=60000,notice='',result='',packs={},used=new Set(),settings,levels=[],shown={},bannedNames=new Set(),muted=new Set()
  const active=()=>current?.members||[],writers=()=>active().filter(n=>n!==g&&!muted.has(n))
+ const canceledClues=new Set()
  let roundNumber=0,limit=0,turnId=0,personal=new Map(),steals=new Map(),credits={},skipped=false
  function settle(){
   for(const [name,guess] of steals){
@@ -643,7 +651,7 @@ function newGame(code){
   if(!clock)finish('Time’s up')
   else stage('Clues',light?15000:30000)
  }
- function stage(p,t=0){limit=Math.ceil(t/1000);phase=p;turn++;deadline=t?Date.now()+t:0;votes.clear()}
+ function stage(p,t=0){if(p!=='Guess')canceledClues.clear();limit=Math.ceil(t/1000);phase=p;turn++;deadline=t?Date.now()+t:0;votes.clear()}
  function start(config,replay=false){
   requireGame(P.length>=4,'Four players are needed.')
   const extra=config.extra.split(/[,\n]/).map(x=>x.trim()).filter(Boolean)
@@ -777,8 +785,11 @@ function newGame(code){
     throw Error('Blocked entry. A second violation removes you.')
    }
    if(phase==='Clues'){
-    requireGame(/^[a-z]+$/i.test(x)&&!secret.split(/\s+/).concat(secret).some(w=>accepted(x,w)),'One word only. Avoid the answer.')
-    votes.set(n,x)
+    requireGame(/^[a-z]+$/i.test(x),'One word only.')
+    if(answerFragment(x,secret)){
+     canceledClues.add(n)
+     votes.set(n,'✕')
+    }else votes.set(n,x)
    }else{
     clock=Math.max(0,deadline-Date.now())
     if(accepted(x,secret)){
@@ -796,7 +807,7 @@ function newGame(code){
   const role=n&&n===g?'Guess':writers().includes(n)?'Clues':''
   const scores=phase==='Reveal'?{...shown}:light&&phase!=='Final'?{}:Object.fromEntries(teams.map(t=>[t.name,t.score]))
   const steal=!!(settings?.steal&&own&&own!==current&&['Clues','Guess'].includes(phase))
-  return {termVote:settings?.termVote!==false,steal,stealOn:!!settings?.steal,locked:steal&&steals.has(n),pick:phase==='Topic'?votes.get(n):'',personal:phase==='Scores'?personal.get(n):null,skipped,up:preview(),credits:phase==='Scores'&&!light?credits:{},me:n,rosters:teams.map(t=>({name:t.name,members:t.members.slice()})),limit,turnId,phase,seq:turn,deadline,light,code,url:'scrivix.us/clueone',players:P.map(x=>x.name),topics:Object.keys(catalog),team:current?.name||'',teamCount:teams.length,guesser:g,role,own:own?.name||'',topic,scores,notice,result,clock:Math.ceil(clock/1000),cards:[...cards],history:[...history],done:votes.has(n),count:['Topic','Term'].includes(phase)?0:votes.size,total:writers().length,opts:phase==='Elect'&&own?own.members:['Topic','Term'].includes(phase)&&role==='Clues'&&!votes.has(n)?options:[],answer:['Correct','Scores'].includes(phase)||role==='Clues'&&['Clues','Guess'].includes(phase)?secret:''}
+  return {canceled:canceledClues.has(n),termVote:settings?.termVote!==false,steal,stealOn:!!settings?.steal,locked:steal&&steals.has(n),pick:phase==='Topic'?votes.get(n):'',personal:phase==='Scores'?personal.get(n):null,skipped,up:preview(),credits:phase==='Scores'&&!light?credits:{},me:n,rosters:teams.map(t=>({name:t.name,members:t.members.slice()})),limit,turnId,phase,seq:turn,deadline,light,code,url:'scrivix.us/clueone',players:P.map(x=>x.name),topics:Object.keys(catalog),team:current?.name||'',teamCount:teams.length,guesser:g,role,own:own?.name||'',topic,scores,notice,result,clock:Math.ceil(clock/1000),cards:[...cards],history:[...history],done:votes.has(n),count:['Topic','Term'].includes(phase)?0:votes.size,total:writers().length,opts:phase==='Elect'&&own?own.members:['Topic','Term'].includes(phase)&&role==='Clues'&&!votes.has(n)?options:[],answer:['Correct','Scores'].includes(phase)||role==='Clues'&&['Clues','Guess'].includes(phase)?secret:''}
  }
  return {host,player,state,tick,byName:name=>P.find(p=>clean(p.name)===clean(name)),find:id=>P.find(p=>p.id===id)}
 }
