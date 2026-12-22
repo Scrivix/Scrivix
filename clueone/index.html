@@ -495,7 +495,7 @@ function render(d){
  if(l&&teacher){$('setup').oninput=countPacks;countPacks()}
  if(teacher&&l&&!rulesPending)openLobbyAudio()
  if(!l&&lobbyActive)closeLobbyAudio()
- let key=JSON.stringify([seq,d.done,d.role,d.opts,d.locked,d.steal,teacher?d.players:null])
+ let key=!teacher&&d.steal&&!d.locked?"steal-"+d.turnId:JSON.stringify([seq,d.done,d.role,d.opts,d.locked,d.steal,teacher?d.players:null])
  if(last!=key){
  const keepFocus=d.steal&&document.activeElement===$('entry')&&stealDraft.term===d.turnId
  last=key
@@ -505,11 +505,11 @@ function render(d){
   const skip=document.createElement('button');skip.type='button';skip.className='pass';skip.textContent='Skip · −10s';skip.onclick=()=>send('pass');$('action').append(skip)
  }
  if(!teacher&&d.steal&&!d.locked){
-  $('action').innerHTML='<form><input name="entry" id="entry" autocomplete="off" maxlength="60" placeholder="One steal guess" required><button>Steal</button><div id="hints"></div></form>'
+  $('action').innerHTML='<form><input name="entry" id="entry" autocomplete="off" maxlength="60" spellcheck="true" enterkeyhint="send" placeholder="Type to see suggestions" required><button>Steal</button><div id="hints"></div></form>'
   $('entry').form.onsubmit=e=>{e.preventDefault();send('steal',$('entry').value,{term:d.turnId})}
   if(stealDraft.term===d.turnId)$('entry').value=stealDraft.x
  }
- const field=$('entry');if(field){field.oninput=()=>{if(d.steal)stealDraft={term:d.turnId,x:field.value};suggest(field.value)};if(!d.steal||keepFocus)field.focus({preventScroll:true})}
+ const field=$('entry');if(field){field.oninput=()=>{if(d.steal)stealDraft={term:d.turnId,x:field.value};suggest(field.value,d)};if(d.steal&&field.value)suggest(field.value,d);if(!d.steal||keepFocus)field.focus({preventScroll:true})}
  if(teacher){
  if(p!=='Rules'&&!l)musicOff()
  $('control').innerHTML=l?'<button class="launch" title="Four players required" id=start '+(n<4?'disabled':'')+'>'+('Start')+'</button>':p=='Rules'?'<button onclick="send(&quot;begin&quot;)">Show teams</button>':p==='Teams'?'<button onclick="send(&quot;ready&quot;)">Start Game →</button>':p=='Final'?(n>=4?'<button onclick="send(&quot;restart&quot;)">Restart Game</button>':'<small>At least four remaining players needed for a rematch.</small>'):p=='Scores'?'<button onclick="send(\'next\')">Next now →</button>':!s&&p!='Elect'&&p!='Rules'?'<button onclick="send(\'skip\')">End turn</button>':''
@@ -634,9 +634,16 @@ function completions(x){
   else if(parts.some(t=>t.startsWith(x))||key.endsWith(x))rank=2
   else if(x.length>=4&&key.includes(x))rank=3
   else if(x.length>=4){
-   const max=x.length>=8?2:1
-   if(Math.abs(key.length-x.length)<=max&&distance(x,key)<=max)rank=4
-   else if(parts.some(t=>Math.abs(t.length-x.length)<=max&&distance(x,t)<=max))rank=5
+   const max=x.length>=9?3:x.length>=5?2:1
+   const cost=t=>Math.abs(t.length-x.length)>max?Infinity:distance(x,t)
+   const whole=cost(key)
+   if(whole<=max)rank=4+2*whole
+   if(parts.length>1){
+    for(const t of parts){
+     const diff=cost(t)
+     if(diff<=max&&(diff===1||t[0]===x[0]))rank=Math.min(rank,5+2*diff)
+    }
+   }
   }
   if(isFinite(rank))found.set(key,{w,rank})
  }
@@ -1092,14 +1099,14 @@ function send(a,x='',extra={}){
  else retrySeat()
 }
 let stealDraft={}
-function suggest(x){
+function suggest(x,d){
  const box=$('hints');box.replaceChildren()
- const choices=matches(x,phase==='Clues'&&!currentState?.steal)
+ const choices=matches(x,!d.steal&&d.phase==='Clues')
  function show(start){
   box.replaceChildren()
   for(const w of choices.slice(start,start+3)){
    const b=document.createElement('button');b.type='button';b.textContent=w
-   b.onclick=()=>{$('entry').value=w;if(currentState?.steal)stealDraft={term:currentState.turnId,x:w};box.replaceChildren();$('entry').focus()}
+   b.onclick=()=>{$('entry').value=w;if(d.steal)stealDraft={term:d.turnId,x:w};box.replaceChildren();$('entry').focus()}
    box.append(b)
   }
   if(choices.length>3){
