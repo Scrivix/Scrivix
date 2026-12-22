@@ -193,7 +193,9 @@ function syncClues(d){
  const track=audio.createBufferSource()
  track.buffer=clip
  track.connect(audio.destination)
- track.start(0,length-left,left)
+ // Keep the soundtrack's ending aligned even when bonus time exceeds the clip.
+ const lead=Math.max(0,(d.deadline-Date.now())/1000-length)
+ track.start(lead?audio.currentTime+lead:0,length-left,left)
  clueSource=track;clueRound=d.seq
 }
 window.addEventListener('pagehide',stopClues)
@@ -394,7 +396,7 @@ function paintScreen(d,teacher,l,s){
   if(l){
    h+=(teacher?lobbyInvite(d.code)+'<small>'+d.players.length+' joined · 4 or more players · Tap the logo for settings</small>':'<h2>Welcome, '+esc(d.me)+'</h2>Waiting for the host…')+'<div class="names">'+d.players.map(x=>teacher?'<button title="Remove player" onclick="if(confirm(&quot;Remove &quot;+this.textContent+&quot; from this game?&quot;))send(&quot;kick&quot;,this.textContent)">'+esc(x)+'</button>':'<span>'+esc(x)+'</span>').join('')+'</div>'
   }else if(p==='Rules'){
-   h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word. Don’t join words together. Using the answer or a fragment of 3 or more letters cancels your clue.</p><p>Matching clues cancel, including singular and plural forms like meat and meats.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers have up to 15 seconds to vote. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then choose a term privately in up to 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Regular rounds only. Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · One pack per team for the entire lightning round. 15 seconds per clue batch.</p><em id="countdown"></em></section>'
+   h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word. Don’t join words together. The answer, its initials and fragments of 3+ letters cancel your clue.</p><p>Matching clues cancel, including singular and plural forms like meat and meats.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers have up to 15 seconds to vote. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then choose a term privately in up to 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Regular rounds only. Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · One pack per team for the entire lightning round. 15 seconds per clue batch. Each correct answer adds 5 seconds to the guessing clock.</p><em id="countdown"></em></section>'
   }else if(p==='Teams'){
    h+='<h2 class="teamTitle">Find your team</h2><div class="teams">'+d.rosters.filter(t=>t!==mine).map(t=>teamPanel(d,t)).join('')+'</div>'
   }else if(p==='Elect'){
@@ -405,7 +407,7 @@ function paintScreen(d,teacher,l,s){
     h+='<div class="recap">'+esc(d.team)+' · '+esc(d.result)+'<h1>'+esc(d.answer||'Turn ended')+'</h1>'+wrongGuesses(d)+mineResult+(bonus?'<em>Steals · '+bonus+'</em>':'')+'<section><b class="roundLabel">'+esc(up.label||'Up next')+'</b> · <em id="autoNext"></em><h2>'+esc(up.title||'Next turn')+'</h2>'+(up.who?'<b>Guesser · '+esc(up.who)+'</b><div>Clue givers · '+up.helpers.map(esc).join(' · ')+'</div>':'')+'</section></div>'
    }
   }else if(p==='Correct'){
-   h+='<section class="lightAnswer"><small>⚡ LIGHTNING · '+esc(d.team)+'</small><h2>✓ Correct!</h2><h1>'+esc(d.answer)+'</h1></section>'
+   h+='<section class="lightAnswer"><small>⚡ LIGHTNING · '+esc(d.team)+'</small><h2>✓ Correct! · +5 seconds</h2><h1>'+esc(d.answer)+'</h1></section>'
   }else{
    const color=teamColors[d.rosters.indexOf(active)]||'#ffdf52'
    let duty=d.steal?(d.locked?'Steal submitted ✓':'Steal · One guess per term'):!d.role?'Watch this turn':d.role==='Guess'?(p==='Guess'?'Your turn to guess':'You’re guessing · wait for clues'):p==='Topic'?'Vote for a pack':p==='Clues'?'Give one word':'Wait for the guess'
@@ -850,7 +852,14 @@ function joinedClue(raw){
  return best[w.length]>=2
 }
 const joinedWarning='That looks like multiple words joined together. Try a single word.'
+function initialsClue(raw,target){
+ const x=clean(raw)
+ const words=target.toLowerCase().replace(/['’]/g,'').match(/[\p{L}\p{N}]+/gu)||[]
+ const initials=list=>list.length>1&&x===list.map(w=>clean(w)[0]).join('')
+ return initials(words)||initials(words.filter(w=>!['the','of','and','a','an'].includes(w)))
+}
 function answerFragment(raw,target){
+ if(initialsClue(raw,target))return true
  const part=clean(raw)
  if(!part)return false
  const words=target.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
@@ -899,6 +908,12 @@ function duplicateClues(a,b){
  return x===y||plural(x)===y||plural(y)===x||specialPlurals.get(x)===y||specialPlurals.get(y)===x
 }
 answerAliases.set(clean('French fries'),['fries'])
+for(const [name,short] of Object.entries({
+ 'Dairy Queen':'DQ','Burger King':'BK',"McDonald's":'McD','New York':'NY','Los Angeles':'LA','National Football League':'NFL'
+})){
+ const k=clean(name)
+ answerAliases.set(k,[...new Set([...(answerAliases.get(k)||[]),clean(short)])])
+}
 function accepted(raw,target){
  if(answerAliases.get(clean(target))?.includes(clean(raw)))return true
  if(clean(target)==='nationallampoonschristmasvacation'&&Math.abs(clean(raw).length-17)<=2&&distance(clean(raw),'christmasvacation')<=2)return true
@@ -1129,7 +1144,7 @@ function newGame(code){
    }
    if(phase==='Clues'){
     requireGame(/^[a-z]+$/i.test(x),'One word only.')
-    requireGame(!joinedClue(x),joinedWarning)
+    requireGame(initialsClue(x,secret)||!joinedClue(x),joinedWarning)
     if(answerFragment(x,secret)){
      canceledClues.add(n)
      votes.set(n,'✕')
@@ -1138,7 +1153,7 @@ function newGame(code){
     clock=Math.max(0,deadline-Date.now())
     if(accepted(x,secret)){
      let pts=Math.min(6,Math.floor(Math.ceil(clock/1000)/10)+1);current.score+=pts
-     if(light){settle();result='Correct!';stage('Correct',2200)}else finish('Correct! +'+pts)
+     if(light){clock+=5000;settle();result='Correct!';stage('Correct',2200)}else finish('Correct! +'+pts)
     }else{
      more(false,x)
     }
@@ -1174,7 +1189,7 @@ function bindEntry(field,d){
   if(x.length>60)return entryError('Use 60 characters or fewer.')
   if(!d.steal&&d.phase==='Clues'&&!/^[a-z]+$/i.test(x)&&!unsafe(x))
    return entryError('One word only. Use letters without spaces or punctuation.')
-  if(!d.steal&&d.phase==='Clues'&&!unsafe(x)&&joinedClue(x))return entryError(joinedWarning)
+  if(!d.steal&&d.phase==='Clues'&&!unsafe(x)&&!initialsClue(x,d.answer||'')&&joinedClue(x))return entryError(joinedWarning)
   if(!clean(x))return entryError('Use letters or numbers.')
   entryError('')
   if(d.steal)send('steal',x,{term:d.turnId})
