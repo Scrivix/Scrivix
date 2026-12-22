@@ -396,7 +396,7 @@ function paintScreen(d,teacher,l,s){
   if(l){
    h+=(teacher?lobbyInvite(d.code)+'<small>'+d.players.length+' joined · 4 or more players · Tap the logo for settings</small>':'<h2>Welcome, '+esc(d.me)+'</h2>Waiting for the host…')+'<div class="names">'+d.players.map(x=>teacher?'<button title="Remove player" onclick="if(confirm(&quot;Remove &quot;+this.textContent+&quot; from this game?&quot;))send(&quot;kick&quot;,this.textContent)">'+esc(x)+'</button>':'<span>'+esc(x)+'</span>').join('')+'</div>'
   }else if(p==='Rules'){
-   h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word. Don’t join words together. The answer, its initials and fragments of 3+ letters cancel your clue.</p><p>Matching clues cancel, including singular and plural forms like meat and meats.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers have up to 15 seconds to vote. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then choose a term privately in up to 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Regular rounds only. Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · One pack per team for the entire lightning round. 15 seconds per clue batch. Each correct answer adds 5 seconds to the guessing clock.</p><em id="countdown"></em></section>'
+   h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word of at least two letters. Don’t join words together. The answer, its initials and fragments of 3+ letters cancel your clue.</p><p>Matching clues cancel, including singular and plural forms like meat and meats.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers have up to 15 seconds to vote. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then choose a term privately in up to 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Regular rounds only. Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · One pack per team for the entire lightning round. 15 seconds per clue batch. Each correct answer adds 5 seconds to the guessing clock.</p><em id="countdown"></em></section>'
   }else if(p==='Teams'){
    h+='<h2 class="teamTitle">Find your team</h2><div class="teams">'+d.rosters.filter(t=>t!==mine).map(t=>teamPanel(d,t)).join('')+'</div>'
   }else if(p==='Elect'){
@@ -852,6 +852,7 @@ function joinedClue(raw){
  return best[w.length]>=2
 }
 const joinedWarning='That looks like multiple words joined together. Try a single word.'
+const letterWarning='Your clue must be a word, not a single letter. Try another clue.'
 function initialsClue(raw,target){
  const x=clean(raw)
  const words=target.toLowerCase().replace(/['’]/g,'').match(/[\p{L}\p{N}]+/gu)||[]
@@ -1143,6 +1144,7 @@ function newGame(code){
     throw Error('Blocked entry. A second violation removes you.')
    }
    if(phase==='Clues'){
+    requireGame(x.length>1,letterWarning)
     requireGame(/^[a-z]+$/i.test(x),'One word only.')
     requireGame(initialsClue(x,secret)||!joinedClue(x),joinedWarning)
     if(answerFragment(x,secret)){
@@ -1186,6 +1188,7 @@ function bindEntry(field,d){
   e.preventDefault()
   const x=field.value.trim()
   if(!x)return entryError(d.steal||d.phase==='Guess'?'Enter a guess.':'Enter a clue.')
+  if(!d.steal&&d.phase==='Clues'&&/^[a-z]$/i.test(x))return entryError(letterWarning)
   if(x.length>60)return entryError('Use 60 characters or fewer.')
   if(!d.steal&&d.phase==='Clues'&&!/^[a-z]+$/i.test(x)&&!unsafe(x))
    return entryError('One word only. Use letters without spaces or punctuation.')
