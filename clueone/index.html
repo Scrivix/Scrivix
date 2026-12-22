@@ -342,12 +342,12 @@ function updateTiles(d){
  })
  tileValues=values
 }
-let conceal=null
+let conceal=null,lastPeekTerm=null
 function hideTerm(){if(conceal)conceal()}
 window.addEventListener('blur',hideTerm)
 window.addEventListener('pagehide',hideTerm)
 window.addEventListener('visibilitychange',hideTerm)
-function wirePeek(word){
+function wirePeek(word,automatic){
  const button=$('peekWord'),spot=$('wordSpot')
  let timeout
  function clear(){
@@ -359,7 +359,7 @@ function wirePeek(word){
   hideTerm()
   conceal=clear
   spot.textContent=word
-  timeout=setTimeout(clear,2500)
+  timeout=setTimeout(clear,2000)
  }
  button.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return
@@ -373,6 +373,7 @@ function wirePeek(word){
   if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)reveal()}
  }
  button.onkeyup=clear
+ if(automatic)reveal()
 }
 function wrongGuesses(d){
  if(!d.history.length&&!d.skipped)return ''
@@ -393,7 +394,7 @@ function paintScreen(d,teacher,l,s){
   if(l){
    h+=(teacher?lobbyInvite(d.code)+'<small>'+d.players.length+' joined · 4 or more players · Tap the logo for settings</small>':'<h2>Welcome, '+esc(d.me)+'</h2>Waiting for the host…')+'<div class="names">'+d.players.map(x=>teacher?'<button title="Remove player" onclick="if(confirm(&quot;Remove &quot;+this.textContent+&quot; from this game?&quot;))send(&quot;kick&quot;,this.textContent)">'+esc(x)+'</button>':'<span>'+esc(x)+'</span>').join('')+'</div>'
   }else if(p==='Rules'){
-   h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word silently. Using the answer or a fragment of 3 or more letters cancels your clue.</p><p>Matching clues cancel, including singular and plural forms like meat and meats.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers vote for 15 seconds. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then vote privately on two terms in 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Regular rounds only. Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · 15 seconds per clue batch. Solve as many as you can!</p><em id="countdown"></em></section>'
+   h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word silently. Using the answer or a fragment of 3 or more letters cancels your clue.</p><p>Matching clues cancel, including singular and plural forms like meat and meats.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers have up to 15 seconds to vote. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then choose a term privately in up to 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Regular rounds only. Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · 15 seconds per clue batch. Solve as many as you can!</p><em id="countdown"></em></section>'
   }else if(p==='Teams'){
    h+='<h2 class="teamTitle">Find your team</h2><div class="teams">'+d.rosters.filter(t=>t!==mine).map(t=>teamPanel(d,t)).join('')+'</div>'
   }else if(p==='Elect'){
@@ -418,7 +419,11 @@ function paintScreen(d,teacher,l,s){
    h+=timerMarkup(d)+'</div><div class="roundTask">'+(d.topic?'<div class="category">'+esc(d.topic)+'</div>':'')+(privateWord?'<div class="peekLine"><button type="button" id="peekWord">Hold to see word</button><output id="wordSpot"></output></div>':'<h1 class="prompt">'+esc(title)+'</h1>')+'<div id="tiles"></div><button id="past" hidden onclick="seeClues()">All clues</button>'+wrongGuesses(d)+'</div></section>'
   }
   view.innerHTML=h+(d.notice?'<p class="bad">'+esc(d.notice)+'</p>':'')
-  if(privateWord)wirePeek(privateWord)
+  if(privateWord){
+   const automatic=p==='Clues'&&!d.done&&!document.hidden&&lastPeekTerm!==d.turnId
+   if(automatic)lastPeekTerm=d.turnId
+   wirePeek(privateWord,automatic)
+  }
   if(old&&$('tiles')&&tileRound===d.turnId)$('tiles').replaceWith(old)
  }
  updateTiles(d);updateTimer(d)
@@ -599,6 +604,7 @@ function duplicateClues(a,b){
  if(!x||!y)return a===b
  return x===y||plural(x)===y||plural(y)===x||specialPlurals.get(x)===y||specialPlurals.get(y)===x
 }
+answerAliases.set(clean('French fries'),['fries'])
 function accepted(raw,target){
  if(answerAliases.get(clean(target))?.includes(clean(raw)))return true
  if(/^the /i.test(target)&&clean(raw)===clean(target.slice(4)))return true
@@ -741,9 +747,9 @@ function newGame(code){
   const timeout=deadline&&Date.now()>=deadline,all=writers().every(x=>votes.has(x))
   if(phase==='Rules'&&timeout)stage('Teams')
   else if(phase==='Elect'&&(timeout||P.every(p=>helpersOnly.has(p.name)||votes.has(p.name)))){queue=shuffled(teams).map(t=>[t,winner(eligible(t),t.members)]);next()}
-  else if(phase==='Topic'&&timeout){topic=winner(options,writers())
+  else if(phase==='Topic'&&(all||timeout)){topic=winner(options,writers())
    draw()}
-  else if(phase==='Term'&&timeout)startWord(winner(options,writers()))
+  else if(phase==='Term'&&(all||timeout))startWord(winner(options,writers()))
   else if(phase==='Clues'&&(timeout||all)){
    const a=shuffled([...votes.values()]);cards.push(...a.map(x=>a.filter(y=>duplicateClues(x,y)).length===1?x:'✕'));stage('Guess',clock)
   }else if(phase==='Guess'&&timeout)finish('Time’s up')
