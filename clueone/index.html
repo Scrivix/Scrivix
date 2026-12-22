@@ -325,7 +325,7 @@ function updateTimer(d){
  $('timerBox').className='timerBox'+(seconds<=5?' urgent':seconds<=10?' warn':'')
  if($('timeLeft').textContent!==seconds+'s')$('timeLeft').textContent=seconds+'s'
  $('remaining').style.width=Math.min(100,100*seconds/Math.max(1,d.limit))+'%'
- $('timeNote').textContent=d.phase==='Guess'?(d.light?'Lightning round':Math.min(6,1+Math.floor(seconds/10))+' points available'):d.phase==='Clues'?d.count+' / '+d.total+' clues in · '+d.clock+'s saved for guessing':''
+ $('timeNote').textContent=d.phase==='Guess'?(d.light?'Lightning round':Math.min(6,1+Math.floor(seconds/10))+' points available'):d.phase==='Clues'?(d.me?'':d.count+' / '+d.total+' clues in · ')+d.clock+'s saved for guessing':''
 }
 function updateTiles(d){
  const box=$('tiles')
@@ -389,7 +389,7 @@ function paintScreen(d,teacher,l,s){
   const privateWord=!teacher&&d.role==='Clues'&&['Clues','Guess'].includes(p)&&d.answer
   const old=$('tiles')
   let h=mine&&['Teams','Elect'].includes(p)?teamPanel(d,mine):''
-  if(mine&&['Topic','Term','Clues','Guess','Correct'].includes(p))h='<div class="identity" style="--accent:'+teamColors[d.rosters.indexOf(mine)%8]+'">'+esc(d.me)+' · Your team · <b>'+esc(mine.name)+'</b></div>'
+  if(mine&&(['Topic','Term','Clues','Guess','Correct'].includes(p)||d.helperOnly&&['Teams','Rules','Elect'].includes(p)))h='<div class="identity" style="--accent:'+teamColors[d.rosters.indexOf(mine)%8]+'">'+esc(d.me)+(d.helperOnly?' · Clue giver only · <b>':' · Your team · <b>')+esc(mine.name)+'</b></div>'
   if(l){
    h+=(teacher?lobbyInvite(d.code)+'<small>'+d.players.length+' joined · 4 or more players · Tap the logo for settings</small>':'<h2>Welcome, '+esc(d.me)+'</h2>Waiting for the host…')+'<div class="names">'+d.players.map(x=>teacher?'<button title="Remove player" onclick="if(confirm(&quot;Remove &quot;+this.textContent+&quot; from this game?&quot;))send(&quot;kick&quot;,this.textContent)">'+esc(x)+'</button>':'<span>'+esc(x)+'</span>').join('')+'</div>'
   }else if(p==='Rules'){
@@ -644,6 +644,16 @@ function newGame(code){
  let P=[],teams=[],queue=[],phase='Lobby',turn=0,deadline=0,light=false,current=null,g='',votes=new Map(),cards=[],history=[],options=[],topic='',secret='',clock=60000,notice='',result='',packs={},used=new Set(),settings,levels=[],shown={},bannedNames=new Set(),muted=new Set()
  const active=()=>current?.members||[],writers=()=>active().filter(n=>n!==g&&!muted.has(n))
  const canceledClues=new Set()
+ const helpersOnly=new Set()
+ const eligible=t=>t.members.filter(name=>!helpersOnly.has(name))
+ function addHelper(name){
+  // Prefer a small team with an upcoming turn. Never extend the schedule.
+  const upcoming=[...new Set(queue.map(([t])=>t))]
+  const pool=light&&upcoming.length?upcoming:[...new Set([...upcoming,...teams])]
+  const t=pool.sort((a,b)=>a.members.length-b.members.length||Number(a===current)-Number(b===current))[0]
+  t.members.push(name)
+  helpersOnly.add(name)
+ }
  let roundNumber=0,limit=0,turnId=0,personal=new Map(),steals=new Map(),credits={},skipped=false
  function settle(){
   for(const [name,guess] of steals){
@@ -664,7 +674,7 @@ function newGame(code){
   const label=(queue.length?'Next ':'')+(light?'Lightning Turn ':'Round ')+(queue.length?roundNumber+1:roundNumber)+'/'+total+(queue.length?'':' complete')
   if(!queue.length)return {label,title:light?'Final standings':'Lightning guesser vote'}
   const [t,who]=queue[0]
-  if(!t.members.includes(who))queue[0][1]=shuffled(t.members)[0]
+  if(!t.members.includes(who))queue[0][1]=shuffled(eligible(t))[0]
   return {label,title:t.name,who:queue[0][1],helpers:t.members.filter(x=>x!==queue[0][1])}
  }
  function more(pass,x){
@@ -684,11 +694,11 @@ function newGame(code){
   const n=Math.max(2,Math.min(Math.floor(P.length/3),Math.round(P.length/config.size)))
   let ids=shuffled(P.map(x=>x.name)),rounds=Math.ceil(ids.length/n),min=Math.max(20,n*(rounds+1))
   requireGame(new Set(Object.values(packs).flat().map(clean)).size>=min,'Choose at least '+min+' distinct answers.')
-  settings=config;credits={};steals.clear();personal.clear()
+  helpersOnly.clear();settings=config;credits={};steals.clear();personal.clear()
   if(replay&&teams.some(t=>ids.filter((x,i)=>!(i%n)).every(x=>t.members.includes(x))))[ids[0],ids[1]]=[ids[1],ids[0]]
   teams=shuffled(['Clever Foxes','Brave Otters','Cosmic Owls','Lucky Pandas','Swift Geckos','Bold Tigers','Happy Huskies','Flying Sharks']).slice(0,n).map((name,j)=>({name,score:0,members:ids.filter((x,i)=>i%n===j)}))
   P.forEach(p=>p.strikes=0);queue=[];roundNumber=0;light=false;used.clear();current=null;g=notice=secret=topic=result='';cards=[];history=[]
-  for(let i=0;i<rounds;i++)for(let t of teams)queue.push([t,t.members[i]||shuffled(t.members)[0]])
+  for(let i=0;i<rounds;i++)for(let t of teams)queue.push([t,t.members[i]||shuffled(eligible(t))[0]])
   if(replay)next();else stage('Rules',66507)
  }
  function next(){
@@ -699,7 +709,7 @@ function newGame(code){
   }
   ;[current,g]=queue.shift()
   roundNumber++
-  if(!active().includes(g))g=shuffled(active())[0]
+  if(!active().includes(g))g=shuffled(eligible(current))[0]
   clock=60000;cards=[];history=[];muted.clear();topic=secret=notice=result=''
   options=shuffled(Object.keys(packs).filter(k=>packs[k].some(w=>!used.has(clean(w))))).slice(0,2)
   if(!options.length){used.clear();options=shuffled(Object.keys(packs)).slice(0,2)}
@@ -730,7 +740,7 @@ function newGame(code){
  function tick(){
   const timeout=deadline&&Date.now()>=deadline,all=writers().every(x=>votes.has(x))
   if(phase==='Rules'&&timeout)stage('Teams')
-  else if(phase==='Elect'&&(timeout||votes.size===P.length)){queue=shuffled(teams).map(t=>[t,winner(t.members,t.members)]);next()}
+  else if(phase==='Elect'&&(timeout||P.every(p=>helpersOnly.has(p.name)||votes.has(p.name)))){queue=shuffled(teams).map(t=>[t,winner(eligible(t),t.members)]);next()}
   else if(phase==='Topic'&&timeout){topic=winner(options,writers())
    draw()}
   else if(phase==='Term'&&timeout)startWord(winner(options,writers()))
@@ -749,7 +759,7 @@ function newGame(code){
   steals.delete(n);bannedNames.add(clean(n));P=P.filter(p=>p.name!==n);notice=n+' was removed.';votes.delete(n)
   if(!t)return
   t.members=t.members.filter(x=>x!==n)
-  if(t.members.length<2){
+  if(t.members.length<2||!eligible(t).length){
    const survivors=t.members.slice()
    t.members=[]
    for(const name of survivors){
@@ -761,7 +771,7 @@ function newGame(code){
    if(t===current){steals.clear();return finish('Team removed')}
   }
   if(n===g&&['Topic','Term','Clues','Guess'].includes(phase)){
-   g=shuffled(active())[0];if(topic)draw();else stage('Topic',15000)
+   g=shuffled(eligible(current))[0];if(topic)draw();else stage('Topic',15000)
   }
  }
  function host(a,x='',extra={}){
@@ -778,9 +788,11 @@ function newGame(code){
   const x=String(msg.x||'').trim(),p=P.find(t=>t.id===id)
   if(msg.a==='join'){
    if(p)return
-   requireGame(phase==='Lobby'&&P.length<24,'Game in progress or full.')
+   requireGame(P.length<24,'This room has 24 players.')
+   requireGame(!['Reveal','Final'].includes(phase)&&!(light&&phase==='Scores'&&!queue.length),'This game is ending.')
    requireGame(/^[a-z0-9 ]{1,18}$/i.test(x)&&!unsafe(x)&&clean(x)&&!bannedNames.has(clean(x)),'Choose another nickname.')
    requireGame(!P.some(y=>clean(y.name)===clean(x)),'Name taken. Add an initial.')
+   if(phase!=='Lobby')addHelper(x)
    P.push({name:x,id,strikes:0});return
   }
   requireGame(p,'Join the room first.')
@@ -790,14 +802,14 @@ function newGame(code){
    more(true);return
   }
   if(msg.a==='steal'){
-   requireGame(!light&&settings?.steal&&['Clues','Guess'].includes(phase)&&msg.term===turnId&&!active().includes(n)&&!steals.has(n),'Steal unavailable.')
+   requireGame(!helpersOnly.has(n)&&!light&&settings?.steal&&['Clues','Guess'].includes(phase)&&msg.term===turnId&&!active().includes(n)&&!steals.has(n),'Steal unavailable.')
    requireGame(x.length<=60&&clean(x),'Enter a guess.')
    if(unsafe(x)){steals.set(n,'');if(++p.strikes>=2)kick(n);throw Error('Blocked entry.')}
    steals.set(n,x);return
   }
   requireGame(msg.a==='play'&&msg.seq===turn&&!votes.has(n))
   if(phase==='Elect'){
-   const people=teams.find(t=>t.members.includes(n)).members
+   const people=eligible(teams.find(t=>t.members.includes(n)))
    requireGame(people.includes(x));votes.set(n,x)
   }else if(['Topic','Term'].includes(phase)&&writers().includes(n)&&options.includes(x))votes.set(n,x)
   else{
@@ -829,8 +841,8 @@ function newGame(code){
   const n=P.find(p=>p.id===id)?.name||'',own=teams.find(t=>t.members.includes(n))
   const role=n&&n===g?'Guess':writers().includes(n)?'Clues':''
   const scores=phase==='Reveal'?{...shown}:light&&phase!=='Final'?{}:Object.fromEntries(teams.map(t=>[t.name,t.score]))
-  const steal=!!(!light&&settings?.steal&&own&&own!==current&&['Clues','Guess'].includes(phase))
-  return {canceled:canceledClues.has(n),termVote:settings?.termVote!==false,steal,stealOn:!light&&!!settings?.steal,locked:steal&&steals.has(n),pick:phase==='Topic'?votes.get(n):'',personal:phase==='Scores'?personal.get(n):null,skipped,up:preview(),credits:phase==='Scores'&&!light?credits:{},me:n,rosters:teams.map(t=>({name:t.name,members:t.members.slice()})),limit,turnId,phase,seq:turn,deadline,light,code,url:'scrivix.us/clueone',players:P.map(x=>x.name),topics:Object.keys(catalog),team:current?.name||'',teamCount:teams.length,guesser:g,role,own:own?.name||'',topic,scores,notice,result,clock:Math.ceil(clock/1000),cards:[...cards],history:[...history],done:votes.has(n),count:['Topic','Term'].includes(phase)?0:votes.size,total:writers().length,opts:phase==='Elect'&&own?own.members:['Topic','Term'].includes(phase)&&role==='Clues'&&!votes.has(n)?options:[],answer:['Correct','Scores'].includes(phase)||role==='Clues'&&['Clues','Guess'].includes(phase)?secret:''}
+  const steal=!!(!helpersOnly.has(n)&&!light&&settings?.steal&&own&&own!==current&&['Clues','Guess'].includes(phase))
+  return {helperOnly:helpersOnly.has(n),canceled:canceledClues.has(n),termVote:settings?.termVote!==false,steal,stealOn:!light&&!!settings?.steal,locked:steal&&steals.has(n),pick:phase==='Topic'?votes.get(n):'',personal:phase==='Scores'?personal.get(n):null,skipped,up:preview(),credits:phase==='Scores'&&!light?credits:{},me:n,rosters:teams.map(t=>({name:t.name,members:t.members.slice()})),limit,turnId,phase,seq:turn,deadline,light,code,url:'scrivix.us/clueone',players:P.map(x=>x.name),topics:Object.keys(catalog),team:current?.name||'',teamCount:teams.length,guesser:g,role,own:own?.name||'',topic,scores,notice,result,clock:Math.ceil(clock/1000),cards:[...cards],history:[...history],done:votes.has(n),count:phase==='Clues'&&!id?votes.size:0,total:writers().length,opts:phase==='Elect'&&own?eligible(own):['Topic','Term'].includes(phase)&&role==='Clues'&&!votes.has(n)?options:[],answer:['Correct','Scores'].includes(phase)||role==='Clues'&&['Clues','Guess'].includes(phase)?secret:''}
  }
  return {host,player,state,tick,byName:name=>P.find(p=>clean(p.name)===clean(name)),find:id=>P.find(p=>p.id===id)}
 }
@@ -925,7 +937,9 @@ function publish(){
  for(let [id,c] of hostLinks){
   if(!game.find(id)){c.send({removed:true});hostLinks.delete(id);continue}
   let d=game.state(id),k=JSON.stringify(d)
-  if(c.open&&(c.previous!==k||Date.now()-c.sent>12000)){
+  // During waiting screens the relay already reports host presence.
+  const idle=['Lobby','Rules','Teams','Final'].includes(d.phase)
+  if(c.open&&(c.previous!==k||Date.now()-c.sent>(idle?45000:12000))){
    c.send({view:d,at:Date.now()});c.previous=k;c.sent=Date.now()
   }
  }
@@ -1045,10 +1059,13 @@ function checkLink(){
  if(!connected||teacher||leaving||document.hidden||waitingUntil>Date.now())return
  if(!navigator.onLine){signal('Offline · reconnecting when the network returns');return}
  if(reconnectAt&&Date.now()>=reconnectAt){connect(room,seatName,true);return}
+ const idle=['Lobby','Rules','Teams','Final'].includes(currentState?.phase)
+ const healthy=idle&&peer?.hostOnline&&Date.now()-peer.lastContact<26000&&(!currentState.deadline||Date.now()<currentState.deadline+3000)
+ if(healthy&&!awaiting&&!reconnectAt&&Date.now()-seenAt<50000)return
  if(!reconnectAt&&!awaiting&&link?.open&&Date.now()-seenAt>17000&&Date.now()-handshakeAt>7500){
   signal('Checking connection… Your spot is saved.');link.hello()
  }
- if(!reconnectAt&&Date.now()-Math.max(lastAttempt,seenAt)>32000)retrySeat()
+ if(!reconnectAt&&Date.now()-Math.max(lastAttempt,seenAt)>(healthy?64000:32000))retrySeat()
 }
 function paint(d){
  syncClues(d)
@@ -1139,6 +1156,7 @@ function boot(){
  },450)
 }
 boot()
+
 </script>
 
 
