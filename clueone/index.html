@@ -486,8 +486,8 @@ function matches(raw,giving){
  let x=clean(raw),limit=x.length>=8?3:x.length>=5?2:1
  if(x.length<3)return []
  if(!giving){
-  const phrases=phraseChoices.filter(p=>p.key.length>x.length&&p.key.startsWith(x)).slice(0,3)
-  if(phrases.length)return phrases.map(p=>p.w)
+  const phrases=completions(x)
+  if(phrases.length)return phrases
  }
  if(dictionary.has(x))return []
  let result=[]
@@ -528,10 +528,29 @@ function unsafe(raw){
  let text=raw.normalize('NFKD').toLowerCase().replace(/[013457@$!]/g,c=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','@':'a','$':'s','!':'i'})[c])
  return [...text.split(/[^a-z]+/),text.replace(/[^a-z]/g,'')].some(w=>[w,w.replace(/(.)\1{2,}/g,'$1')].some(v=>banned.has(v)||banned.has(v.replace(/(s|es|ing|ed)$/,''))||/fuck|shit|bitch|nigg[ae]|porn|asshole|faggot|killyourself/.test(v)))
 }
-const phraseChoices=Object.values(catalog).flat()
- .filter(w=>w.includes(' ')&&!unsafe(w))
- .map(w=>({w,key:clean(w)}))
- .sort((a,b)=>a.key.length-b.key.length||a.w.localeCompare(b.w))
+const phraseChoices=[...new Set(Object.values(catalog).flat())]
+ .filter(w=>!unsafe(w))
+ .map(w=>({w,key:clean(w),parts:w.split(/[^a-zA-Z0-9À-ÿ]+/).map(clean).filter(Boolean)}))
+function completions(x){
+ const found=new Map()
+ for(const {w,key,parts} of phraseChoices){
+  if(key===x||found.has(key))continue
+  let rank=Infinity
+  if(parts.includes(x))rank=0
+  else if(key.startsWith(x))rank=1
+  else if(parts.some(t=>t.startsWith(x))||key.endsWith(x))rank=2
+  else if(x.length>=4&&key.includes(x))rank=3
+  else if(x.length>=4){
+   const max=x.length>=8?2:1
+   if(Math.abs(key.length-x.length)<=max&&distance(x,key)<=max)rank=4
+   else if(parts.some(t=>Math.abs(t.length-x.length)<=max&&distance(x,t)<=max))rank=5
+  }
+  if(isFinite(rank))found.set(key,{w,rank})
+ }
+ const results=[...found.values()]
+ const direct=results.filter(r=>r.rank<4)
+ return (direct.length?direct:results).sort((a,b)=>a.rank-b.rank||a.w.length-b.w.length||a.w.localeCompare(b.w)).map(p=>p.w)
+}
 const shuffled=a=>{let b=[...a];for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
 function requireGame(ok,msg='That turn has ended.'){if(!ok)throw Error(msg)}
 function newGame(code){
@@ -945,11 +964,22 @@ function send(a,x='',extra={}){
 let stealDraft={}
 function suggest(x){
  const box=$('hints');box.replaceChildren()
- for(const w of matches(x,phase==='Clues'&&!currentState?.steal)){
-  const b=document.createElement('button');b.type='button';b.textContent=w
-  b.onclick=()=>{$('entry').value=w;if(currentState?.steal)stealDraft={term:currentState.turnId,x:w};box.replaceChildren();$('entry').focus()}
-  box.append(b)
+ const choices=matches(x,phase==='Clues'&&!currentState?.steal)
+ function show(start){
+  box.replaceChildren()
+  for(const w of choices.slice(start,start+3)){
+   const b=document.createElement('button');b.type='button';b.textContent=w
+   b.onclick=()=>{$('entry').value=w;if(currentState?.steal)stealDraft={term:currentState.turnId,x:w};box.replaceChildren();$('entry').focus()}
+   box.append(b)
+  }
+  if(choices.length>3){
+   const more=document.createElement('button');more.type='button'
+   more.textContent=start+3<choices.length?'More ›':'↺ First'
+   more.onclick=()=>{show(start+3<choices.length?start+3:0);$('entry').focus({preventScroll:true})}
+   box.append(more)
+  }
  }
+ show(0)
 }
 function leaveRoom(){
  if(teacher&&!confirm('End the room for everyone?'))return
