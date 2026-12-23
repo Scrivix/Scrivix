@@ -327,7 +327,7 @@ function updateTimer(d){
  $('timerBox').className='timerBox'+(seconds<=5?' urgent':seconds<=10?' warn':'')
  if($('timeLeft').textContent!==seconds+'s')$('timeLeft').textContent=seconds+'s'
  $('remaining').style.width=Math.min(100,100*seconds/Math.max(1,d.limit))+'%'
- $('timeNote').textContent=d.phase==='Guess'?(d.light?'Lightning round':Math.min(6,1+Math.floor(seconds/10))+' points available'):d.phase==='Clues'?(d.me?'':d.count+' / '+d.total+' clues in · ')+d.clock+'s saved for guessing':''
+ $('timeNote').textContent=d.phase==='Guess'?(d.light?'Lightning round':Math.min(6,1+Math.floor(seconds/10))+' points available'):d.phase==='Clues'?(d.count+' / '+d.total+' clues in · ')+d.clock+'s saved for guessing':''
 }
 function updateTiles(d){
  const box=$('tiles')
@@ -1168,7 +1168,7 @@ function newGame(code){
   const role=n&&n===g?'Guess':writers().includes(n)?'Clues':''
   const scores=phase==='Reveal'?{...shown}:light&&phase!=='Final'?{}:Object.fromEntries(teams.map(t=>[t.name,t.score]))
   const steal=!!(!helpersOnly.has(n)&&!light&&settings?.steal&&own&&own!==current&&['Clues','Guess'].includes(phase))
-  return {helperOnly:helpersOnly.has(n),canceled:canceledClues.has(n),termVote:settings?.termVote!==false,steal,stealOn:!light&&!!settings?.steal,locked:steal&&steals.has(n),pick:phase==='Topic'?votes.get(n):'',personal:phase==='Scores'?personal.get(n):null,skipped,up:preview(),credits:phase==='Scores'&&!light?credits:{},me:n,rosters:teams.map(t=>({name:t.name,members:t.members.slice()})),limit,turnId,phase,seq:turn,deadline,light,code,url:'scrivix.us/clueone-trial',players:P.map(x=>x.name),topics:Object.keys(catalog),team:current?.name||'',teamCount:teams.length,guesser:g,role,own:own?.name||'',topic,scores,notice,result,clock:Math.ceil(clock/1000),cards:[...cards],history:[...history],done:votes.has(n),count:phase==='Clues'&&!id?votes.size:0,total:writers().length,opts:phase==='Elect'&&own?eligible(own):['Topic','Term'].includes(phase)&&role==='Clues'&&!votes.has(n)?options:[],answer:['Correct','Scores'].includes(phase)||role==='Clues'&&['Clues','Guess'].includes(phase)?secret:''}
+  return {helperOnly:helpersOnly.has(n),canceled:canceledClues.has(n),termVote:settings?.termVote!==false,steal,stealOn:!light&&!!settings?.steal,locked:steal&&steals.has(n),pick:phase==='Topic'?votes.get(n):'',personal:phase==='Scores'?personal.get(n):null,skipped,up:preview(),credits:phase==='Scores'&&!light?credits:{},me:n,rosters:teams.map(t=>({name:t.name,members:t.members.slice()})),limit,turnId,phase,seq:turn,deadline,light,code,url:'scrivix.us/clueone-trial',players:P.map(x=>x.name),topics:Object.keys(catalog),team:current?.name||'',teamCount:teams.length,guesser:g,role,own:own?.name||'',topic,scores,notice,result,clock:Math.ceil(clock/1000),cards:[...cards],history:[...history],done:votes.has(n),count:phase==='Clues'?votes.size:0,total:writers().length,opts:phase==='Elect'&&own?eligible(own):['Topic','Term'].includes(phase)&&role==='Clues'&&!votes.has(n)?options:[],answer:['Correct','Scores'].includes(phase)||role==='Clues'&&['Clues','Guess'].includes(phase)?secret:''}
  }
  return {host,player,state,tick,byName:name=>P.find(p=>clean(p.name)===clean(name)),find:id=>P.find(p=>p.id===id)}
 }
