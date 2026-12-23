@@ -227,7 +227,35 @@ function prepareVictory(context){
  if(!drumBuffer)loadCue('drumRoll',b=>drumBuffer=b)
  if(!victoryBuffer)loadCue('victory',b=>victoryBuffer=b)
 }
+let waitingLoad=null,waitingSource=null,waitingReady=false,waitingMuted=false,waitingToken=0
+function prepareWaiting(){
+ if(!waitingLoad&&victoryContext)waitingLoad=fetch('/clueone-trial/waiting.mp3')
+  .then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()})
+  .then(bytes=>victoryContext.decodeAudioData(bytes))
+  .catch(()=>{waitingLoad=null;return null})
+}
+function stopWaiting(){
+ waitingToken++
+ if(waitingSource){waitingSource.stop();waitingSource=null}
+}
+async function playWaiting(){
+ if(!waitingReady||waitingMuted||waitingSource)return
+ prepareWaiting()
+ const token=++waitingToken,buffer=await waitingLoad
+ if(token!==waitingToken||!buffer||!waitingReady||waitingMuted)return
+ const gain=victoryContext.createGain()
+ gain.gain.value=0.48
+ gain.connect(victoryContext.destination)
+ waitingSource=victoryContext.createBufferSource()
+ waitingSource.buffer=buffer
+ waitingSource.loop=true
+ waitingSource.connect(gain)
+ waitingSource.start()
+}
 function silenceVictory(){
+ waitingReady=false
+ stopWaiting()
+ if(victorySource)victorySource.onended=null
  if(victorySource){victorySource.stop();victorySource=null}
 }
 const drumMs=4100
@@ -239,7 +267,14 @@ function celebrate(roll=false){
  victorySource.buffer=cue
  victorySource.connect(victoryContext.destination)
  if(roll)victorySource.start(0,0,drumMs/1000)
- else victorySource.start(0)
+ else {
+  const source=victorySource
+  source.onended=()=>{
+   if(source!==victorySource||phase!=='Final'||leaving)return
+   victorySource=null;waitingReady=true;playWaiting()
+  }
+  source.start(0)
+ }
 }
 function race(scores,old,active,players){
  const keys=Object.keys(scores),before=keys.slice().sort((a,b)=>(old[b]||0)-(old[a]||0)),after=keys.slice().sort((a,b)=>scores[b]-scores[a])
@@ -558,6 +593,21 @@ function render(d){
   if(!d.up?.who)$('control').replaceChildren()
   $('control').append(jump)
  }
+ if((p==='Scores'&&!d.light)||p==='Elect'){
+  const end=document.createElement('button')
+  end.textContent='Skip to Final Results'
+  end.onclick=()=>{
+   if(confirm('End the game now and reveal the winners using the current scores?'))send('finishNow','',{seq:d.seq})
+  }
+  $('control').append(end)
+ }
+ if(p==='Final'){
+  const mute=document.createElement('button')
+  const label=()=>mute.textContent=waitingMuted?'Play waiting music':'Mute waiting music'
+  label()
+  mute.onclick=()=>{waitingMuted=!waitingMuted;label();if(waitingMuted)stopWaiting();else playWaiting()}
+  $('control').append(mute)
+ }
  if($('start'))$('start').onclick=()=>{if(!audio&&window.AudioContext)audio=new AudioContext();prepareVictory(audio);prepareClues();prepareGuess();musicOn();send('start',$('extra').value,{size:$('size').value,termVote:$('termVote').value==='on',steal:$('stealMode').value==='on',chosen:[...document.querySelectorAll('label input:checked')].map(x=>x.value)})}
  $('manage').innerHTML=p=='Final'||p=='Reveal'?'':'<details><summary>Manage players · Restore or kick</summary>'+d.players.map((x,i)=>'<div><button data-name="'+esc(x)+'" onclick="restoreSeat(this.dataset.name)">Restore '+esc(x)+'</button> <button data-name="'+esc(x)+'" onclick="if(confirm(\'Kick this player for the rest of the game?\'))send(\'kick\',this.dataset.name)">Kick '+esc(x)+'</button></div>').join('')+'</details>'
  }}
@@ -567,6 +617,7 @@ function render(d){
   board.style.display='block'
   if(p==='Final'||p==='Reveal'){
    board.innerHTML=podium(d.scores,d.teamCount,p==='Final',d.rosters)
+   if(teacher&&p==='Reveal')prepareWaiting()
    if(teacher&&p==='Reveal'&&d.drum)celebrate(true)
    if(teacher&&p==='Final')celebrate()
   }else{
@@ -1150,6 +1201,7 @@ function newGame(code){
   if(a==='start'&&phase==='Lobby')start({extra:x,...extra})
   else if(a==='restart'&&phase==='Final')start(settings,true)
   else if(a==='begin'&&phase==='Rules')stage('Teams')
+  else if(a==='finishNow'&&extra.seq===turn&&((phase==='Scores'&&!light)||phase==='Elect')){queue=[];finale()}
   else if(a==='lightning'&&phase==='Scores'&&!light&&extra.seq===turn){queue=[];next()}
   else if(a==='ready'&&phase==='Teams'||a==='next'&&phase==='Scores')next()
   else if(a==='skip'&&['Topic','Term','Clues','Guess','Correct'].includes(phase))finish('Turn ended')
