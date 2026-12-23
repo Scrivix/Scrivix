@@ -382,7 +382,7 @@ function wirePeek(word,automatic){
 }
 function recapClues(d){
  if(!d.cards?.length)return ''
- const chips=d.cards.map(word=>word==='✕'?'<b class="cancelled" aria-label="Canceled clue">✕</b>':'<b>'+esc(word)+'</b>')
+ const chips=d.cards.map((word,i)=>word==='✕'?'<b class="cancelled">✕ <s>'+esc(d.crossedOut?.[i]||'')+'</s></b>':'<b>'+esc(word)+'</b>')
  return '<div class="recapClues"><strong>Clues</strong>'+chips.join('')+'</div>'
 }
 function wrongGuesses(d){
@@ -989,7 +989,8 @@ function requireGame(ok,msg='That turn has ended.'){if(!ok)throw Error(msg)}
 function newGame(code){
  let P=[],teams=[],queue=[],phase='Lobby',turn=0,deadline=0,light=false,current=null,g='',votes=new Map(),cards=[],history=[],options=[],topic='',secret='',clock=60000,notice='',result='',packs={},used=new Set(),settings,levels=[],shown={},bannedNames=new Set(),muted=new Set()
  const active=()=>current?.members||[],writers=()=>active().filter(n=>n!==g&&!muted.has(n))
- const canceledClues=new Set()
+ const canceledClues=new Map()
+ let crossedOut={}
  const helpersOnly=new Set()
  const eligible=t=>t.members.filter(name=>!helpersOnly.has(name))
  function addHelper(name){
@@ -1043,7 +1044,7 @@ function newGame(code){
   helpersOnly.clear();settings=config;credits={};steals.clear();personal.clear()
   if(replay&&teams.some(t=>ids.filter((x,i)=>!(i%n)).every(x=>t.members.includes(x))))[ids[0],ids[1]]=[ids[1],ids[0]]
   teams=shuffled(['Clever Foxes','Brave Otters','Cosmic Owls','Lucky Pandas','Swift Geckos','Bold Tigers','Happy Huskies','Flying Sharks']).slice(0,n).map((name,j)=>({name,score:0,members:ids.filter((x,i)=>i%n===j)}))
-  P.forEach(p=>p.strikes=0);queue=[];roundNumber=0;light=false;used.clear();current=null;g=notice=secret=topic=result='';cards=[];history=[]
+  P.forEach(p=>p.strikes=0);queue=[];roundNumber=0;light=false;used.clear();current=null;g=notice=secret=topic=result='';cards=[];crossedOut={};history=[]
   for(let i=0;i<rounds;i++)for(let t of teams)queue.push([t,t.members[i]||shuffled(eligible(t))[0]])
   if(replay)next();else stage('Rules',66507)
  }
@@ -1051,12 +1052,12 @@ function newGame(code){
   credits={};steals.clear();personal.clear();skipped=false
   if(!queue.length){
    if(light||teams.length<2)return finale()
-   roundNumber=0;light=true;current=null;g=secret=result=topic='';cards=[];history=[];return stage('Elect',25000)
+   roundNumber=0;light=true;current=null;g=secret=result=topic='';cards=[];crossedOut={};history=[];return stage('Elect',25000)
   }
   ;[current,g]=queue.shift()
   roundNumber++
   if(!active().includes(g))g=shuffled(eligible(current))[0]
-  clock=60000;cards=[];history=[];muted.clear();topic=secret=notice=result=''
+  clock=60000;cards=[];crossedOut={};history=[];muted.clear();topic=secret=notice=result=''
   options=shuffled(Object.keys(packs).filter(k=>packs[k].some(w=>!used.has(clean(w))))).slice(0,2)
   if(!options.length){used.clear();options=shuffled(Object.keys(packs)).slice(0,2)}
   if(options.length===1){topic=options[0];draw()}else stage('Topic',15000)
@@ -1067,7 +1068,7 @@ function newGame(code){
   if(!light&&settings.termVote!==false){
    const choices=[...new Map(shuffled(pool).map(w=>[clean(w),w])).values()]
    if(choices.length>=2){
-    options=choices.slice(0,2);secret='';cards=[];history=[];skipped=false
+    options=choices.slice(0,2);secret='';cards=[];crossedOut={};history=[];skipped=false
     return stage('Term',10000)
    }
   }
@@ -1075,7 +1076,7 @@ function newGame(code){
  }
  function startWord(word){
   turnId++;steals.clear();skipped=false
-  secret=word;used.add(clean(secret));cards=[];history=[];result='';stage('Clues',light?15000:30000)
+  secret=word;used.add(clean(secret));cards=[];crossedOut={};history=[];result='';stage('Clues',light?15000:30000)
  }
  function finish(msg){settle();result=msg;stage('Scores',10000)}
  function winner(list,people){
@@ -1091,7 +1092,13 @@ function newGame(code){
    draw()}
   else if(phase==='Term'&&(all||timeout))startWord(winner(options,writers()))
   else if(phase==='Clues'&&(timeout||all)){
-   const a=shuffled([...votes.values()]);cards.push(...a.map(x=>a.filter(y=>duplicateClues(x,y)).length===1?x:'✕'));stage('Guess',clock)
+   const batch=shuffled([...votes.entries()])
+   for(const [name,word] of batch){
+    const cancel=word==='✕'||batch.some(([other,w])=>other!==name&&w!=='✕'&&duplicateClues(word,w))
+    if(cancel)crossedOut[cards.length]=canceledClues.get(name)||word
+    cards.push(cancel?'✕':word)
+   }
+   stage('Guess',clock)
   }else if(phase==='Guess'&&timeout)finish('Time’s up')
   else if(phase==='Scores'&&timeout)next()
   else if(phase==='Correct'&&timeout)draw()
@@ -1170,7 +1177,7 @@ function newGame(code){
     requireGame(/^[a-z]+$/i.test(x),'One word only.')
     requireGame(initialsClue(x,secret)||!joinedClue(x),joinedWarning)
     if(answerFragment(x,secret)){
-     canceledClues.add(n)
+     canceledClues.set(n,x)
      votes.set(n,'✕')
     }else votes.set(n,x)
    }else{
@@ -1190,7 +1197,7 @@ function newGame(code){
   const role=n&&n===g?'Guess':writers().includes(n)?'Clues':''
   const scores=phase==='Reveal'?{...shown}:light&&phase!=='Final'?{}:Object.fromEntries(teams.map(t=>[t.name,t.score]))
   const steal=!!(!helpersOnly.has(n)&&!light&&settings?.steal&&own&&own!==current&&['Clues','Guess'].includes(phase))
-  return {helperOnly:helpersOnly.has(n),canceled:canceledClues.has(n),termVote:settings?.termVote!==false,steal,stealOn:!light&&!!settings?.steal,locked:steal&&steals.has(n),pick:phase==='Topic'?votes.get(n):'',personal:phase==='Scores'?personal.get(n):null,skipped,up:preview(),credits:phase==='Scores'&&!light?credits:{},me:n,rosters:teams.map(t=>({name:t.name,members:t.members.slice()})),limit,turnId,phase,seq:turn,deadline,light,code,url:'scrivix.us/clueone-trial',players:P.map(x=>x.name),topics:Object.keys(catalog),team:current?.name||'',teamCount:teams.length,guesser:g,role,own:own?.name||'',topic,scores,notice,result,clock:Math.ceil(clock/1000),cards:[...cards],history:[...history],done:votes.has(n),count:phase==='Clues'?votes.size:0,total:writers().length,opts:phase==='Elect'&&own?eligible(own):['Topic','Term'].includes(phase)&&role==='Clues'&&!votes.has(n)?options:[],answer:['Correct','Scores'].includes(phase)||role==='Clues'&&['Clues','Guess'].includes(phase)?secret:''}
+  return {helperOnly:helpersOnly.has(n),canceled:canceledClues.has(n),termVote:settings?.termVote!==false,steal,stealOn:!light&&!!settings?.steal,locked:steal&&steals.has(n),pick:phase==='Topic'?votes.get(n):'',personal:phase==='Scores'?personal.get(n):null,skipped,up:preview(),credits:phase==='Scores'&&!light?credits:{},me:n,rosters:teams.map(t=>({name:t.name,members:t.members.slice()})),limit,turnId,phase,seq:turn,deadline,light,code,url:'scrivix.us/clueone-trial',players:P.map(x=>x.name),topics:Object.keys(catalog),team:current?.name||'',teamCount:teams.length,guesser:g,role,own:own?.name||'',topic,scores,notice,result,clock:Math.ceil(clock/1000),cards:[...cards],crossedOut:phase==='Scores'?{...crossedOut}:undefined,history:[...history],done:votes.has(n),count:phase==='Clues'?votes.size:0,total:writers().length,opts:phase==='Elect'&&own?eligible(own):['Topic','Term'].includes(phase)&&role==='Clues'&&!votes.has(n)?options:[],answer:['Correct','Scores'].includes(phase)||role==='Clues'&&['Clues','Guess'].includes(phase)?secret:''}
  }
  return {host,player,state,tick,byName:name=>P.find(p=>clean(p.name)===clean(name)),find:id=>P.find(p=>p.id===id)}
 }
