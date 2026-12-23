@@ -382,7 +382,7 @@ function wirePeek(word,automatic){
 }
 function recapClues(d){
  if(!d.cards?.length)return ''
- const chips=d.cards.map((word,i)=>word==='✕'?'<b class="cancelled">✕ <s>'+esc(d.crossedOut?.[i]||'')+'</s></b>':'<b>'+esc(word)+'</b>')
+ const chips=d.cards.map((word,i)=>word==='✕'?'<b class="cancelled"><span aria-label="Canceled clue" role="img">✕</span> <s>'+esc(d.crossedOut?.[i]||'')+'</s></b>':'<b>'+esc(word)+'</b>')
  return '<div class="recapClues"><strong>Clues</strong>'+chips.join('')+'</div>'
 }
 function wrongGuesses(d){
