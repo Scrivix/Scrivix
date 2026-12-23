@@ -915,7 +915,21 @@ for(const [name,short] of Object.entries({
  const k=clean(name)
  answerAliases.set(k,[...new Set([...(answerAliases.get(k)||[]),clean(short)])])
 }
-function accepted(raw,target){
+const nflLocations=new Map(Object.entries({
+ Steelers:'Pittsburgh',Eagles:'Philadelphia',Bills:'Buffalo',Ravens:'Baltimore',
+ Chiefs:'Kansas City',Raiders:'Las Vegas',Patriots:'New England',Titans:'Tennessee',
+ Bengals:'Cincinnati',Browns:'Cleveland',Jets:'New York',Dolphins:'Miami',
+ Broncos:'Denver',Colts:'Indianapolis',Texans:'Houston',Jaguars:'Jacksonville',
+ Chargers:'Los Angeles',Cowboys:'Dallas',Commanders:'Washington',Giants:'New York',
+ Lions:'Detroit',Packers:'Green Bay',Bears:'Chicago',Vikings:'Minnesota',
+ Falcons:'Atlanta',Saints:'New Orleans',Panthers:'Carolina',Buccaneers:'Tampa Bay',
+ Rams:'Los Angeles',Seahawks:'Seattle',Cardinals:'Arizona','49ers':'San Francisco'
+}))
+function accepted(raw,target,pack){
+ if(pack==='NFL teams'&&nflLocations.has(target)){
+  const full=clean(nflLocations.get(target)+target)
+  if(clean(raw)===full||clean(raw)==='the'+full)return true
+ }
  if(answerAliases.get(clean(target))?.includes(clean(raw)))return true
  if(clean(target)==='nationallampoonschristmasvacation'&&Math.abs(clean(raw).length-17)<=2&&distance(clean(raw),'christmasvacation')<=2)return true
  if(/^the /i.test(target)&&clean(raw)===clean(target.slice(4)))return true
@@ -985,7 +999,7 @@ function newGame(code){
    if(!t||t===current)continue
    const summary=personal.get(name)||{tries:0,hits:0}
    summary.tries++;personal.set(name,summary)
-   if(accepted(guess,secret)){
+   if(accepted(guess,secret,topic)){
     summary.hits++
     t.score++;credits[t.name]=(credits[t.name]||0)+1
    }
@@ -1153,7 +1167,7 @@ function newGame(code){
     }else votes.set(n,x)
    }else{
     clock=Math.max(0,deadline-Date.now())
-    if(accepted(x,secret)){
+    if(accepted(x,secret,topic)){
      let pts=Math.min(6,Math.floor(Math.ceil(clock/1000)/10)+1);current.score+=pts
      if(light){clock+=5000;settle();result='Correct!';stage('Correct',2200)}else finish('Correct! +'+pts)
     }else{
