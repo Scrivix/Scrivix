@@ -1087,7 +1087,7 @@ function newGame(code){
  function tick(){
   const timeout=deadline&&Date.now()>=deadline,all=writers().every(x=>votes.has(x))
   if(phase==='Rules'&&timeout)stage('Teams')
-  else if(phase==='Elect'&&(timeout||P.every(p=>helpersOnly.has(p.name)||votes.has(p.name)))){queue=shuffled(teams).map(t=>[t,winner(eligible(t),t.members)]);next()}
+  else if(phase==='Elect'&&(timeout||P.every(p=>helpersOnly.has(p.name)||votes.has(p.name)))){queue=teams.slice().sort((a,b)=>b.score-a.score).reverse().map(t=>[t,winner(eligible(t),t.members)]);next()}
   else if(phase==='Topic'&&(all||timeout)){topic=winner(options,writers())
    draw()}
   else if(phase==='Term'&&(all||timeout))startWord(winner(options,writers()))
