@@ -387,7 +387,13 @@ function timerMarkup(d){
  const title={Clues:'CLUE TIME',Guess:'GUESS TIME',Topic:'PACK VOTE',Term:'TERM VOTE',Elect:'GUESSER VOTE'}[d.phase]
  return title?'<div class="timerBox" id="timerBox" role="timer"><div>'+title+'</div><div class="digits" id="timeLeft"></div><div class="track"><i id="remaining"></i></div><div id="timeNote"></div></div>':''
 }
+let lastRematchTick=''
 function updateTimer(d){
+ if($('rematchClock')){
+  $('rematchClock').textContent='Game starts in '+d.seconds+'s'
+  const tick=d.seq+'-'+d.seconds
+  if(teacher&&d.seconds>=1&&d.seconds<=3&&lastRematchTick!==tick){lastRematchTick=tick;tone(780)}
+ }
  if($('countdown'))$('countdown').textContent='Teams in '+d.seconds+'s'
  if($('autoNext')&&$('autoNext').textContent!==d.seconds+'s')$('autoNext').textContent=d.seconds+'s'
  if(!$('timerBox'))return
@@ -395,7 +401,7 @@ function updateTimer(d){
  $('timerBox').className='timerBox'+(seconds<=5?' urgent':seconds<=10?' warn':'')
  if($('timeLeft').textContent!==seconds+'s')$('timeLeft').textContent=seconds+'s'
  $('remaining').style.width=Math.min(100,100*seconds/Math.max(1,d.limit))+'%'
- $('timeNote').textContent=d.phase==='Guess'?(d.light?'Lightning round':Math.min(6,1+Math.floor(seconds/10))+' points available'):d.phase==='Clues'?(d.count+' / '+d.total+' clues in · ')+d.clock+'s saved for guessing':''
+ $('timeNote').textContent=d.phase==='Guess'?(d.light?'Guesser time remaining':Math.min(6,1+Math.floor(seconds/10))+' points available'):d.phase==='Clues'?(d.count+' / '+d.total+' clues in · ')+d.clock+'s saved for guessing':''
 }
 function updateTiles(d){
  const box=$('tiles')
@@ -471,7 +477,7 @@ function paintScreen(d,teacher,l,s){
   }else if(p==='Rules'){
    h+='<section class="rules"><h2>How to play</h2><p><b>30 seconds</b> · Send one word of at least two letters. Don’t join words together. The answer, its initials and fragments of 3+ letters cancel your clue.</p><p>Matching clues cancel, including singular and plural forms like meat and meats.</p><p><b>60 seconds</b> · Guess quickly for up to 6 points.</p><p>A miss or Skip costs 10 seconds. The clock pauses for new clues.</p><p>Clue givers have up to 15 seconds to vote. Most votes win. Ties are random.</p>'+(d.termVote?'<p>Then choose a term privately in up to 10 seconds. Lightning skips this vote.</p>':'')+''+(d.stealOn?'<p>Steal · Regular rounds only. Other teams get one guess per player per term. Each hit earns 1 point.</p>':'')+'<p><b>⚡ Lightning</b> · One pack per team for the entire lightning round. 15 seconds per clue batch. Each correct answer adds 5 seconds to the guessing clock.</p><em id="countdown"></em></section>'
   }else if(p==='Teams'){
-   h+='<h2 class="teamTitle">Find your team</h2><div class="teams">'+d.rosters.filter(t=>t!==mine).map(t=>teamPanel(d,t)).join('')+'</div>'
+   h+='<h2 class="teamTitle">Find your team</h2>'+(d.deadline?'<h2 id="rematchClock"></h2>':'')+'<div class="teams">'+d.rosters.filter(t=>t!==mine).map(t=>teamPanel(d,t)).join('')+'</div>'
   }else if(p==='Elect'){
    h+='<h2>⚡ Vote for your lightning guesser</h2>'+timerMarkup(d)
   }else if(s){
@@ -480,6 +486,7 @@ function paintScreen(d,teacher,l,s){
     h+='<div class="recap">'+esc(d.team)+' · '+esc(d.result)+'<h1>'+esc(d.answer||'Turn ended')+'</h1>'+recapClues(d)+wrongGuesses(d)+mineResult+(bonus?'<em>Steals · '+bonus+'</em>':'')+'<section><b class="roundLabel">'+esc(up.label||'Up next')+'</b> · <em id="autoNext"></em><h2>'+esc(up.title||'Next turn')+'</h2>'+(up.who?'<b>Guesser · '+esc(up.who)+'</b><div>Clue givers · '+up.helpers.map(esc).join(' · ')+'</div>':'')+'</section></div>'
    }
   }else if(p==='Correct'){
+   if(d.light)h+='<h2>Guesser time · '+d.clock+'s</h2>'
    h+='<section class="lightAnswer"><small>⚡ LIGHTNING · '+esc(d.team)+'</small><h2>✓ Correct! · +5 seconds</h2><h1>'+esc(d.answer)+'</h1></section>'
   }else{
    const color=teamColors[d.rosters.indexOf(active)]||'#ffdf52'
@@ -499,6 +506,7 @@ function paintScreen(d,teacher,l,s){
    h+='<section class="playCard"><div class="roundInfo"><small>'+(d.light?'⚡ LIGHTNING':'NOW PLAYING')+'</small><h2 style="color:'+color+'">'+esc(d.team)+'</h2><div class="guessSeat">Guesser · '+esc(d.guesser)+(d.me===d.guesser?' (you)':'')+'</div>'
    if(teacher&&active)h+='<div class="writers">Clue givers · '+active.members.filter(n=>n!==d.guesser).map(esc).join(' · ')+'</div>'
    else if(p!=='Correct')h+='<div class="assignment">'+duty+'</div>'
+   if(d.light&&p!=='Guess')h+='<h2>Guesser time · '+d.clock+'s</h2>'
    h+=timerMarkup(d)+'</div><div class="roundTask">'+(d.topic?'<div class="category">'+esc(d.topic)+'</div>':'')+(privateWord?'<div class="peekLine"><button type="button" id="peekWord">Hold to see word</button><output id="wordSpot"></output></div>':'<h1 class="prompt">'+esc(title)+'</h1>')+(d.light&&p==='Topic'?'<em class="packNote">'+(d.own===d.team?'Your team':esc(d.team))+' will use this pack for the entire lightning round.</em>':'')+'<div id="tiles"></div><button id="past" hidden onclick="seeClues()">All clues</button>'+wrongGuesses(d)+'</div></section>'
   }
   view.innerHTML=h+(d.notice?'<p class="bad">'+esc(d.notice)+'</p>':'')
@@ -594,7 +602,7 @@ function render(d){
  const field=$('entry');if(field){bindEntry(field,d);field.oninput=()=>{entryError('');if(d.steal)stealDraft={term:d.turnId,x:field.value};suggest(field.value,d)};if(d.steal&&field.value)suggest(field.value,d);if(!d.steal||keepFocus)field.focus({preventScroll:true})}
  if(teacher){
  if(p!=='Rules'&&!l)musicOff()
- $('control').innerHTML=l?'<button class="launch" title="Four players required" id=start '+(n<4?'disabled':'')+'>'+('Start')+'</button>':p=='Rules'?'<button onclick="send(&quot;begin&quot;)">Show teams</button>':p==='Teams'?'<button onclick="send(&quot;ready&quot;)">Start Game →</button>':p=='Final'?(n>=4?'<button onclick="send(&quot;restart&quot;)">Restart Game</button>':'<small>At least four remaining players needed for a rematch.</small>'):p=='Scores'?'<button onclick="send(\'next\')">Next now →</button>':!s&&p!='Elect'&&p!='Rules'?'<button onclick="send(\'skip\')">End turn</button>':''
+ $('control').innerHTML=l?'<button class="launch" title="Four players required" id=start '+(n<4?'disabled':'')+'>'+('Start')+'</button>':p=='Rules'?'<button onclick="send(&quot;begin&quot;)">Show teams</button>':p==='Teams'?(d.deadline?'':'<button onclick="send(&quot;ready&quot;)">Start Game →</button>'):p=='Final'?(n>=4?'<button onclick="document.getElementById(&quot;rematch&quot;).showModal()">New Game</button><dialog id="rematch"><h2>Teams for the new game</h2><button '+(d.rosters.length<2?'disabled':'')+' onclick="send(&quot;restart&quot;,&quot;same&quot;)">Same teams</button> <button onclick="send(&quot;restart&quot;,&quot;new&quot;)">New teams</button> <button onclick="this.closest(&quot;dialog&quot;).close()">Cancel</button></dialog>':'<small>At least four remaining players needed for a rematch.</small>'):p=='Scores'?'<button onclick="send(\'next\')">Next now →</button>':!s&&p!='Elect'&&p!='Rules'?'<button onclick="send(\'skip\')">End turn</button>':''
  if(p==='Scores'&&!d.light){
   const jump=document.createElement('button')
   jump.textContent='⚡ Start Lightning Round'
@@ -1015,7 +1023,25 @@ const nflLocations=new Map(Object.entries({
  Falcons:'Atlanta',Saints:'New Orleans',Panthers:'Carolina',Buccaneers:'Tampa Bay',
  Rams:'Los Angeles',Seahawks:'Seattle',Cardinals:'Arizona','49ers':'San Francisco'
 }))
+const answerWords=s=>(s.toLowerCase().replace(/['’]/g,'').match(/[\p{L}\p{N}]+/gu)||[]).map(clean).filter(w=>w&&!['a','an','the','of','and','in','to','for'].includes(w))
+function majorityAnswer(raw,target){
+ const words=answerWords(target), guess=answerWords(raw)
+ if(guess.length<2||guess.length*2<=words.length||guess.length>words.length)return false
+ let i=0
+ for(const word of words){
+  if(word===guess[i])i++
+  else if(/\d/.test(word))return false
+ }
+ return i===guess.length
+}
+function verbForm(word){
+ // Pair process nouns such as evaporation with evaporate, evaporated and evaporating.
+ return word.replace(/at(?:ion|ing|ed|es)$/,'ate')
+}
 function accepted(raw,target,pack){
+ if(arguments.length>=3&&majorityAnswer(raw,target))return true
+ if(clean(target)==='theshawshankredemption'&&clean(raw)==='shawshank')return true
+ if(/^[a-z]+$/i.test(raw)&&/^[a-z]+$/i.test(target)&&(/ation$/i.test(raw)||/ation$/i.test(target))&&verbForm(clean(raw))===verbForm(clean(target)))return true
  if(pack==='NFL teams'&&nflLocations.has(target)){
   const full=clean(nflLocations.get(target)+target)
   if(clean(raw)===full||clean(raw)==='the'+full)return true
@@ -1121,15 +1147,17 @@ function newGame(code){
   requireGame(!extra.some(x=>x.length>60||unsafe(x)||!clean(x)),'Check the custom words for blocked or invalid entries.')
   packs=Object.fromEntries(config.chosen.map(k=>[k,catalog[k]]))
   if(extra.length)packs['Family list']=extra
-  const n=Math.max(2,Math.min(8,Math.floor(P.length/3),Math.round(P.length/config.size)))
+  const keepTeams=replay==='same'&&teams.length>=2
+  const n=keepTeams?teams.length:Math.max(2,Math.min(8,Math.floor(P.length/3),Math.round(P.length/config.size)))
   let ids=shuffled(P.map(x=>x.name)),rounds=Math.ceil(ids.length/n),min=Math.max(20,n*(rounds+1))
   requireGame(new Set(Object.values(packs).flat().map(clean)).size>=min,'Choose at least '+min+' distinct answers.')
   helpersOnly.clear();settings=config;credits={};steals.clear();personal.clear()
-  if(replay&&teams.some(t=>ids.filter((x,i)=>!(i%n)).every(x=>t.members.includes(x))))[ids[0],ids[1]]=[ids[1],ids[0]]
-  teams=shuffled(['Clever Foxes','Brave Otters','Cosmic Owls','Lucky Pandas','Swift Geckos','Bold Tigers','Happy Huskies','Flying Sharks']).slice(0,n).map((name,j)=>({name,score:0,members:ids.filter((x,i)=>i%n===j)}))
+  if(replay&&!keepTeams&&teams.some(t=>ids.filter((x,i)=>!(i%n)).every(x=>t.members.includes(x))))[ids[0],ids[1]]=[ids[1],ids[0]]
+  if(keepTeams){teams.forEach(t=>t.score=0);rounds=Math.max(...teams.map(t=>t.members.length))}
+  else teams=shuffled(['Clever Foxes','Brave Otters','Cosmic Owls','Lucky Pandas','Swift Geckos','Bold Tigers','Happy Huskies','Flying Sharks']).slice(0,n).map((name,j)=>({name,score:0,members:ids.filter((x,i)=>i%n===j)}))
   P.forEach(p=>p.strikes=0);queue=[];roundNumber=0;light=false;used.clear();current=null;g=notice=secret=topic=result='';cards=[];crossedOut={};history=[]
   for(let i=0;i<rounds;i++)for(let t of teams)queue.push([t,t.members[i]||shuffled(eligible(t))[0]])
-  if(replay)next();else stage('Rules',66507)
+  if(replay)stage('Teams',8000);else stage('Rules',66507)
  }
  function next(){
   credits={};steals.clear();personal.clear();skipped=false
@@ -1170,6 +1198,7 @@ function newGame(code){
  function tick(){
   const timeout=deadline&&Date.now()>=deadline,all=writers().every(x=>votes.has(x))
   if(phase==='Rules'&&timeout)stage('Teams')
+  else if(phase==='Teams'&&timeout)next()
   else if(phase==='Elect'&&(timeout||P.every(p=>helpersOnly.has(p.name)||votes.has(p.name)))){queue=teams.slice().sort((a,b)=>b.score-a.score).reverse().map(t=>[t,winner(eligible(t),t.members)]);next()}
   else if(phase==='Topic'&&(all||timeout)){topic=winner(options,writers())
    draw()}
@@ -1212,7 +1241,7 @@ function newGame(code){
  }
  function host(a,x='',extra={}){
   if(a==='start'&&phase==='Lobby')start({extra:x,...extra})
-  else if(a==='restart'&&phase==='Final')start(settings,true)
+  else if(a==='restart'&&phase==='Final')start(settings,x==='same'?'same':'new')
   else if(a==='begin'&&phase==='Rules')stage('Teams')
   else if(a==='finishNow'&&extra.seq===turn&&((phase==='Scores'&&!light)||phase==='Elect')){queue=[];finale()}
   else if(a==='lightning'&&phase==='Scores'&&!light&&extra.seq===turn){queue=[];next()}
