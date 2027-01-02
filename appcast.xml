@@ -6,6 +6,14 @@
         <description>Automated software updates for Scrivix for macOS.</description>
         <language>en</language>
         <item>
+            <title>2.4</title>
+            <pubDate>Sat, 02 Jan 2027 15:07:42 +0000</pubDate>
+            <sparkle:version>21</sparkle:version>
+            <sparkle:shortVersionString>2.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Scrivix/Scrivix/releases/download/v2.4/Scrivix_Mac.zip" length="7556067" type="application/octet-stream" sparkle:edSignature="yk4TKXRGmozHUYvo2t8xcRqQGK4vgOzcfSle14HCR/myOJ+0URMpuK5M8lJRd87gKFVIHDuX39oZDU3Vwb3fBg=="/>
+        </item>
+        <item>
             <title>2.3</title>
             <pubDate>Fri, 11 Dec 2026 22:12:42 +0000</pubDate>
             <sparkle:version>19</sparkle:version>
@@ -20,14 +28,6 @@
             <sparkle:shortVersionString>2.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/Scrivix/Scrivix/releases/download/v2.1/Scrivix_Mac.zip" length="4019373" type="application/octet-stream" sparkle:edSignature="LO6XcJ7sTKMVOpkKpk6j6UKYMpZJ+HyItpyX+AgVLd43U7GT/0ziOlimI+X5TjsikEO0y0YTRHF8lA+BaFWrAA=="/>
-        </item>
-        <item>
-            <title>2.0</title>
-            <pubDate>Tue, 13 Oct 2026 14:01:47 +0000</pubDate>
-            <sparkle:version>12</sparkle:version>
-            <sparkle:shortVersionString>2.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/Scrivix/Scrivix/releases/download/v2.0/Scrivix_Mac.zip" length="4507312" type="application/octet-stream" sparkle:edSignature="aMEINMzR4fMI5Rr8NaH0vsG2iT50XYV43wtYusnLsBJnVhwU6a8/fvBQVdN48iyfoDKV31U9oABwh26LkyfFAw=="/>
         </item>
     </channel>
 </rss>
