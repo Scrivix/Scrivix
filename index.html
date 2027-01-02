@@ -19,6 +19,24 @@
   <link rel="stylesheet" href="preview-assets/preview.css?v=home-back-to-top-1">
   <script src="preview-assets/preview.js?v=balanced-hero-1" defer></script>
   <link rel="stylesheet" href="preview-assets/game-promo.css?v=1">
+  <style>
+    .class-preview {width:min(1160px,92%);margin:auto;padding:72px 0;scroll-margin-top:60px}
+    .class-preview h2 {font-size:2.4rem;line-height:1.1;margin:0 0 26px}
+    .class-preview h3 {font-size:1.28rem;margin:16px 0 6px}
+    .class-preview p {color:var(--muted);line-height:1.55;margin:0;max-width:78ch}
+    .class-preview a,.class-preview strong {color:var(--blue)}
+    .class-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+    .class-shot {position:relative;overflow:hidden;border-radius:8px;container-type:inline-size}
+    .class-shot img {width:100%;height:auto}
+    .class-shot span {position:absolute;top:4%;right:3%;background:#000e;color:white;font:bold 5cqw monospace;padding:1.5% 3%;border-radius:2em}
+    .class-spot:after,.class-curtain:after {content:"";position:absolute}
+    .class-spot:after {width:29%;aspect-ratio:1;left:17%;top:27%;border-radius:50%;box-shadow:0 0 0 110cqw #000b}
+    .class-curtain:after {inset:64% 0 0;background:#212121;border-top:2px solid #32d5fb}
+    .class-preview .class-note {margin-top:24px;font-size:.95rem}
+    .class-preview .class-upcoming {margin-top:42px;padding-top:26px;border-top:1px solid #8393af55}
+    .class-upcoming h2 {font-size:1.6rem;margin-bottom:6px;color:var(--blue)}
+    @media(max-width:760px){.class-grid{grid-template-columns:1fr}.class-preview{max-width:500px;padding:40px 0}.class-preview h2{font-size:1.75rem}.class-upcoming .class-grid{gap:2px}}
+  </style>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -76,6 +94,41 @@
           </div>
 
           <p class="lesson-caption">Your marks stay in sync as you teach.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="class-preview" id="classroom-tools" aria-labelledby="class-preview-title">
+      <h2 id="class-preview-title">One lesson, three ways to guide the class.</h2>
+      <div class="class-grid">
+        <figure>
+          <div class="class-shot class-timer" aria-hidden="true">
+            <img src="preview-assets/lesson-mac.jpg" width="2880" height="1800" alt="" loading="lazy"><span>02:00</span>
+          </div>
+          <figcaption><h3>Timer</h3><p>Give everyone two minutes to try a problem. Pause, resume or restart the countdown without leaving the lesson.</p></figcaption>
+        </figure>
+        <figure>
+          <div class="class-shot class-spot" aria-hidden="true">
+            <img src="preview-assets/lesson-mac.jpg" width="2880" height="1800" alt="" loading="lazy">
+          </div>
+          <figcaption><h3>Spotlight</h3><p>Drag the light over the rule you’re explaining. Pinch to resize it and adjust how much of the surrounding page stays visible.</p></figcaption>
+        </figure>
+        <figure>
+          <div class="class-shot class-curtain" aria-hidden="true">
+            <img src="preview-assets/lesson-mac.jpg" width="2880" height="1800" alt="" loading="lazy">
+          </div>
+          <figcaption><h3>Curtain</h3><p>Drag the blue edge to reveal one problem at a time. On your iPad, you can still see and write behind the curtain.</p></figcaption>
+        </figure>
+      </div>
+      <p class="class-note">Illustrated previews using the same Scrivix lesson. Use <a href="guide.html#classroom">Classroom Tools</a> in iPad Only mode or connect with version 2.4 or later on both devices.</p>
+      <h3>Five new overlays in 2.4</h3>
+      <p>Press and hold Overlay to choose a music staff for notation, a coordinate plane for plotting points, primary handwriting lines for letter practice, or a dot grid or isometric grid for sketches.</p>
+      <div class="class-upcoming">
+        <h2>In development for version 2.5</h2>
+        <div class="class-grid">
+          <div><h3>Random number generator</h3><p>Set a range and pick a number. Turn on no repeats to give everyone a turn.</p></div>
+          <div><h3>Dice roll</h3><p>Roll up to five dice on screen. Show the total or let students add it up first.</p></div>
+          <div><h3>Infinite Canvas</h3><p>Pan beyond the edge of a single page with two fingers. When you export a PDF, the whole drawing fits on one standard page.</p></div>
         </div>
       </div>
     </section>
