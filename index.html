@@ -26,12 +26,41 @@
     .class-preview p {color:var(--muted);line-height:1.55;margin:0;max-width:78ch}
     .class-preview a,.class-preview strong {color:var(--blue)}
     .class-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
-    .class-shot {position:relative;overflow:hidden;border-radius:8px;container-type:inline-size}
-    .class-shot img {width:100%;height:auto}
-    .class-shot span {position:absolute;top:4%;right:3%;background:#000e;color:white;font:bold 5cqw monospace;padding:1.5% 3%;border-radius:2em}
-    .class-spot:after,.class-curtain:after {content:"";position:absolute}
-    .class-spot:after {width:29%;aspect-ratio:1;left:17%;top:27%;border-radius:50%;box-shadow:0 0 0 110cqw #000b}
-    .class-curtain:after {inset:64% 0 0;background:#212121;border-top:2px solid #32d5fb}
+    #classroom-tools {background:#050607;color:#f7f8fa;text-align:center}
+    #classroom-tools h2 {font-size:5rem;line-height:1.06;margin:0;padding:16svh 5% 4svh;text-wrap:balance}
+    #classroom-tools h2 span {color:var(--blue)}
+    .teach-stage {width:min(94%,1440px,160svh);margin:auto;display:grid;align-content:center;gap:clamp(18px,4svh,44px);padding:6svh 0}
+    .teach-stage h3 {font-size:3.25rem;line-height:1.08;margin:0}
+    .teach-pair {display:grid;grid-template-columns:1fr 1.225fr;gap:3%;align-items:end}
+    .teach-pair figure {min-width:0}
+    .teach-pair figcaption {font-size:.94rem;font-weight:600;color:#c7ced9;margin-top:14px}
+    .teach-pair a {display:block;cursor:zoom-in;border-radius:10px;outline-offset:5px}
+    .teach-pair img {width:100%;height:auto;border-radius:inherit;outline:1px solid #ffffff38}
+    .teach-stage p {font-size:1.36rem;line-height:1.42;color:#b8bfcc;margin:0 auto;max-width:58ch;text-wrap:balance}
+    .teach-stage strong {color:white}
+    .teach-pin {min-height:175svh}
+    .teach-pin .teach-stage {position:sticky;top:0;min-height:100svh}
+    .teach-pin .teach-pair {opacity:var(--screens,1);transform:translateY(calc((1 - var(--screens,1))*36px))}
+    .teach-pin p {opacity:var(--words,1);transform:translateY(calc((1 - var(--words,1))*22px))}
+    .teach-pin:focus-within .teach-pair,.teach-pin:focus-within p {opacity:1;transform:none}
+    @media(max-width:950px),(max-height:740px){
+      #classroom-tools h2 {font-size:3.5rem}
+      .teach-stage h3 {font-size:2.4rem}
+      .teach-stage p {font-size:1.1rem}
+    }
+    @media(max-width:680px){
+      #classroom-tools h2 {font-size:2.7rem;padding-top:10svh}
+      .teach-stage {width:90%;gap:18px}
+      .teach-pair {grid-template-columns:1fr;gap:16px;width:min(100%,46svh);margin:auto}
+      .teach-pair figure:first-child {width:82%;margin:auto}
+      .teach-pair figcaption {font-size:.83rem;margin-top:7px}
+      .teach-stage h3 {font-size:2rem}
+      .teach-stage p {font-size:1rem}
+    }
+    .teach-lightbox {background:transparent;padding:0;border:0;max-width:96vw;max-height:98svh}
+    .teach-lightbox::backdrop {background:#000e}
+    .teach-lightbox img {max-height:86svh;max-width:96vw;object-fit:contain}
+    .teach-lightbox button {display:block;margin:0 0 8px auto;color:white;background:#292929;border:0;border-radius:50%;font-size:26px;width:44px;height:44px;cursor:pointer}
     .class-preview .class-note {margin-top:24px;font-size:.95rem}
     .class-preview .class-upcoming {margin-top:42px;padding-top:26px;border-top:1px solid #8393af55}
     .class-upcoming h2 {font-size:1.6rem;margin-bottom:6px;color:var(--blue)}
@@ -98,29 +127,108 @@
       </div>
     </section>
 
-    <section class="class-preview" id="classroom-tools" aria-labelledby="class-preview-title">
-      <h2 id="class-preview-title">One lesson, three ways to guide the class.</h2>
-      <div class="class-grid">
-        <figure>
-          <div class="class-shot class-timer" aria-hidden="true">
-            <img src="preview-assets/lesson-mac.jpg" width="2880" height="1800" alt="" loading="lazy"><span>02:00</span>
+    <section id="classroom-tools" aria-labelledby="teaching-title">
+      <h2 id="teaching-title">New <span>Teaching Tools</span></h2>
+      <article aria-labelledby="teach-timer">
+        <div class="teach-stage">
+          <h3 id="teach-timer">Timer</h3>
+          <div class="teach-pair">
+            <figure>
+              <a href="preview-assets/timer-ipad.jpg"><img src="preview-assets/timer-ipad.jpg" width="1600" height="1103" alt="Plant cell worksheet with 04:45 left on the countdown" loading="lazy" decoding="async"></a>
+              <figcaption>Your iPad</figcaption>
+            </figure>
+            <figure>
+              <a href="preview-assets/timer-mac.jpg"><img src="preview-assets/timer-mac.jpg" width="1920" height="1080" alt="Plant cell worksheet with the same 04:45 countdown above the desktop" loading="lazy" decoding="async"></a>
+              <figcaption>Classroom display · Mac</figcaption>
+            </figure>
           </div>
-          <figcaption><h3>Timer</h3><p>Give everyone two minutes to try a problem. Pause, resume or restart the countdown without leaving the lesson.</p></figcaption>
-        </figure>
-        <figure>
-          <div class="class-shot class-spot" aria-hidden="true">
-            <img src="preview-assets/lesson-mac.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <p><strong>Keep time without leaving the lesson.</strong> Start a countdown from your iPad. Students can see how much time is left while they label the diagram. Pause, resume or restart as needed.</p>
+        </div>
+      </article>
+      <article aria-labelledby="teach-spotlight">
+        <div class="teach-stage">
+          <h3 id="teach-spotlight">Spotlight</h3>
+          <div class="teach-pair">
+            <figure>
+              <a href="preview-assets/spotlight-ipad.jpg"><img src="preview-assets/spotlight-ipad.jpg" width="1600" height="1103" alt="Scrivix toolbar above a spotlight on the nucleus" loading="lazy" decoding="async"></a>
+              <figcaption>Your iPad</figcaption>
+            </figure>
+            <figure>
+              <a href="preview-assets/spotlight-mac.jpg"><img src="preview-assets/spotlight-mac.jpg" width="1920" height="1080" alt="The nucleus stays bright while the rest of the diagram is dimmed" loading="lazy" decoding="async"></a>
+              <figcaption>Classroom display · Mac</figcaption>
+            </figure>
           </div>
-          <figcaption><h3>Spotlight</h3><p>Drag the light over the rule you’re explaining. Pinch to resize it and adjust how much of the surrounding page stays visible.</p></figcaption>
-        </figure>
-        <figure>
-          <div class="class-shot class-curtain" aria-hidden="true">
-            <img src="preview-assets/lesson-mac.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <p><strong>Bring one detail into focus.</strong> Drag the light to the nucleus, pinch to change its size, and adjust how much of the surrounding cell the class can see.</p>
+        </div>
+      </article>
+      <article aria-labelledby="teach-curtain">
+        <div class="teach-stage">
+          <h3 id="teach-curtain">Curtain</h3>
+          <div class="teach-pair">
+            <figure>
+              <a href="preview-assets/curtain-ipad.jpg"><img src="preview-assets/curtain-ipad.jpg" width="1600" height="1103" alt="Worked solutions visible through the translucent curtain" loading="lazy" decoding="async"></a>
+              <figcaption>Your iPad</figcaption>
+            </figure>
+            <figure>
+              <a href="preview-assets/curtain-mac.jpg"><img src="preview-assets/curtain-mac.jpg" width="1920" height="1080" alt="Only the first two factoring problems are visible above the opaque curtain" loading="lazy" decoding="async"></a>
+              <figcaption>Classroom display · Mac</figcaption>
+            </figure>
           </div>
-          <figcaption><h3>Curtain</h3><p>Drag the blue edge to reveal one problem at a time. On your iPad, you can still see and write behind the curtain.</p></figcaption>
-        </figure>
-      </div>
-      <p class="class-note">Illustrated previews using the same Scrivix lesson. Use <a href="guide.html#classroom">Classroom Tools</a> in iPad Only mode or connect with version 2.4 or later on both devices.</p>
+          <p><strong>See the next step before your students do.</strong> Keep writing behind the translucent curtain on your iPad. The class sees only what’s above the blue line until you drag it down.</p>
+        </div>
+      </article>
+      <dialog class="teach-lightbox" aria-label="Enlarged screenshot">
+        <button type="button" aria-label="Close screenshot">&times;</button>
+        <img alt="">
+      </dialog>
+    </section>
+    <script>
+    (() => {
+      const tools = document.querySelector('#classroom-tools');
+      const scenes = [...tools.querySelectorAll('article')];
+      const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+      let pending = false;
+      function paint() {
+        pending = false;
+        for (const scene of scenes) {
+          if (!scene.classList.contains('teach-pin')) continue;
+          const rect = scene.getBoundingClientRect();
+          const progress = -rect.top / (rect.height - scene.firstElementChild.offsetHeight);
+          const fade = t => Math.max(0, Math.min(1, t));
+          scene.style.setProperty('--screens', fade((progress + .48) / .6));
+          scene.style.setProperty('--words', fade((progress - .14) / .4));
+        }
+      }
+      function layout() {
+        for (const scene of scenes) {
+          scene.classList.toggle('teach-pin', motion.matches && scene.firstElementChild.offsetHeight <= innerHeight);
+        }
+        paint();
+      }
+      addEventListener('scroll', () => {
+        if (!pending) requestAnimationFrame(paint);
+        pending = true;
+      }, {passive:true});
+      addEventListener('resize', layout);
+      motion.addEventListener('change', layout);
+      layout();
+
+      const viewer = tools.querySelector('dialog');
+      const photo = viewer.querySelector('img');
+      tools.querySelectorAll('a').forEach(link => link.addEventListener('click', e => {
+        if (!viewer.showModal || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        photo.src = link.href;
+        photo.alt = link.querySelector('img').alt;
+        viewer.showModal();
+      }));
+      viewer.addEventListener('click', e => {
+        if (e.target !== photo) viewer.close();
+      });
+    })();
+    </script>
+    <section class="class-preview" aria-label="Classroom tools and overlays">
+      <p class="class-note">Use <a href="guide.html#classroom">Classroom Tools</a> in iPad Only mode or connect with version 2.4 or later on both devices.</p>
       <h3>Five new overlays in 2.4</h3>
       <p>Press and hold Overlay to choose a music staff for notation, a coordinate plane for plotting points, primary handwriting lines for letter practice, or a dot grid or isometric grid for sketches.</p>
       <div class="class-upcoming">
